@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공정능력 계산기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one narrow input band on top, results as a scan-down report: verdict, key indices, tables, two charts, data table. */
+:root{
+  color-scheme: light;
+  --bg:#f3f6fa; --surface:#ffffff; --ink:#18212d; --ink2:#586373; --line:#dde3ea; --soft:#eef2f7;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894;
+  --crit:#c62f31; --ok:#17803a; --warn:#946200;
+  --font:"Noto Sans KR","PingFang SC","Microsoft YaHei","Noto Sans SC","Malgun Gothic","Apple SD Gothic Neo","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#10141a; --surface:#191919; --ink:#eceff3; --ink2:#9aa4b2; --line:#2d333b; --soft:#22262c;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888;
+    --crit:#eb6263; --ok:#4cc26b; --warn:#d29922;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#10141a; --surface:#191919; --ink:#eceff3; --ink2:#9aa4b2; --line:#2d333b; --soft:#22262c;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888;
+  --crit:#eb6263; --ok:#4cc26b; --warn:#d29922;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--font);-webkit-text-size-adjust:100%}
+.app{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100%}
+.side{align-self:stretch;background:var(--surface);border-right:1px solid var(--line)}
+.side-in{position:sticky;top:0;padding:24px 14px;max-height:100%;overflow:auto}
+.brand{font-size:17px;font-weight:700;line-height:1.35;padding:0 10px 14px;text-wrap:balance}
+.menu{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.menu a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500;border-left:3px solid transparent}
+.menu a:hover{background:var(--soft)}
+.menu a:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+.menu a[aria-current="page"]{background:color-mix(in srgb,var(--s1) 13%,var(--surface));border-left-color:var(--s1);font-weight:700}
+.menu .no{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums;flex:none}
+.menu a[aria-current="page"] .no{background:var(--s1);color:#fff}
+.badge{margin-left:auto;font-size:11px;font-weight:700;color:var(--crit);border:1px solid var(--crit);border-radius:999px;padding:0 7px;line-height:18px}
+.sidestat{margin:18px 10px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
+.sidestat .k{color:var(--ink2);font-size:12px;margin-bottom:2px}
+.sidestat .sv{margin-top:4px;font-weight:700;border-left:4px solid var(--line);padding-left:8px}
+.sidestat .sv.good{border-color:var(--ok)} .sidestat .sv.mid{border-color:var(--warn)} .sidestat .sv.bad{border-color:var(--crit)}
+.wrap{max-width:1080px;width:100%;margin:0 auto;padding:32px 24px 64px;min-width:0}
+.pt{font-size:26px;line-height:1.3;margin:0 0 6px;font-weight:700;text-wrap:balance;outline:none}
+.view>header{margin-bottom:18px}
+.empty{display:grid;gap:12px;justify-items:start}
+.empty p{margin:0;color:var(--ink2)}
+.sel{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;margin-top:8px}
+.sel:empty{display:none}
+.sel .clr{margin-left:0}
+header{margin-bottom:20px}
+.lede{margin:0;color:var(--ink2);max-width:62ch}
+h2{font-size:16px;margin:0 0 12px;font-weight:700}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px}
+.stack{display:grid;gap:16px}
+.in-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
+label{display:block;font-size:13px;font-weight:500;color:var(--ink2);margin-bottom:6px}
+textarea,input,select{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans KR",monospace;font-size:13px;line-height:1.5;resize:vertical;min-height:210px;white-space:pre;overflow:auto}
+textarea:focus,input:focus,select:focus,button:focus-visible,.tbl tr:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+.hint{font-size:13px;color:var(--ink2);margin:8px 0 0}
+.in-opts{display:grid;gap:12px;align-content:start}
+.lim{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.limbox{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--soft)}
+.limbox .t{font-size:13px;font-weight:700;margin:0 0 2px}
+.limbox .s{font-size:12px;color:var(--ink2);margin:0 0 10px}
+.limbox label{margin-bottom:4px}
+.limbox .ib{display:flex;gap:6px;align-items:stretch}
+.limbox .ib input{flex:1;min-width:0}
+.limbox .toTbl{padding:0 10px;font-size:13px;white-space:nowrap}
+.limbox .allrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px}
+.limbox .tmsg{font-size:13px;color:var(--ok)}
+.limbox input[readonly]{background:var(--soft);color:var(--ink2);cursor:default}
+.limbox .tmsg:empty{display:none}
+.manual{color:var(--s1);font-weight:500;font-size:12px}
+.gl{font-size:15px;font-weight:700;margin-bottom:4px}
+.hint.top{margin:0 0 10px}
+.gridwrap{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:400px;background:var(--surface)}
+table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:680px;font-variant-numeric:tabular-nums;table-layout:fixed}
+table.g th{position:sticky;top:0;z-index:1;background:var(--soft);font-size:12px;font-weight:700;color:var(--ink2);text-align:left;padding:8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+table.g th:nth-child(n+5):nth-child(-n+10){text-align:right}
+table.g td{padding:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);height:36px}
+table.g .rn{width:42px;text-align:center;color:var(--ink2);font-size:12px;background:var(--soft)}
+table.g .dl{width:38px;text-align:center;border-right:0}
+table.g th:nth-child(2){width:110px}
+table.g th:nth-child(3),table.g th:nth-child(4){width:120px}
+table.g th:nth-child(n+5):nth-child(-n+10){width:84px}
+table.g input{display:block;width:100%;height:36px;border:0;border-radius:0;background:transparent;padding:0 9px;font:inherit;font-size:14px;color:var(--ink)}
+table.g input.n{text-align:right}
+table.g input:focus{outline:2px solid var(--s1);outline-offset:-2px;background:color-mix(in srgb,var(--s1) 8%,var(--surface))}
+table.g tbody tr:hover td:not(.rn){background:color-mix(in srgb,var(--s1) 5%,var(--surface))}
+.del{border:0;background:transparent;color:var(--ink2);padding:0;width:30px;height:30px;line-height:1;font-size:18px;border-radius:6px;cursor:pointer}
+.del:hover{background:var(--soft);color:var(--crit)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.gridwrap{position:relative}
+.gridwrap:focus{outline:none}
+.gridwrap.dragging,.gridwrap.dragging *{user-select:none;-webkit-user-select:none}
+table.g th[data-c],table.g th.corner,table.g td.rn{cursor:pointer;user-select:none;-webkit-user-select:none}
+table.g th[data-c]:hover,table.g th.corner:hover,table.g td.rn:hover{background:color-mix(in srgb,var(--s1) 14%,var(--soft))}
+.selbox{position:absolute;pointer-events:none;border:2px solid var(--s1);background:color-mix(in srgb,var(--s1) 14%,transparent);z-index:0;box-sizing:border-box}
+.gstat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;margin-top:8px}
+.gstat:empty{display:none}
+.gstat button{padding:4px 10px;font-size:13px}
+.gstat .m,.gstat .gm{color:var(--ink2)}
+.gstat .gm{font-weight:500;color:var(--ok)}
+.gb{margin-top:12px}
+.optcard{margin-top:16px}
+.opts{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-top:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+button{font:inherit;font-weight:500;border-radius:6px;padding:9px 16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button.primary{background:var(--s1);border-color:var(--s1);color:#fff;font-weight:700;min-width:96px}
+button:hover{filter:brightness(.96)}
+#msg{margin-top:14px}
+.note{font-size:13px;border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:6px 0;color:var(--ink2)}
+.note.err{border-color:var(--crit);color:var(--crit);font-weight:500}
+.note.warn{border-color:var(--warn)}
+#out{margin-top:16px}
+.verdict{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;border-left:6px solid var(--line)}
+.verdict.good{border-left-color:var(--ok)}
+.verdict.mid{border-left-color:var(--warn)}
+.verdict.bad{border-left-color:var(--crit)}
+.verdict .ico{width:28px;height:28px}
+.verdict.good .ico{color:var(--ok)} .verdict.mid .ico{color:var(--warn)} .verdict.bad .ico{color:var(--crit)}
+.verdict .vt{font-size:18px;font-weight:700}
+.verdict p{grid-column:2;margin:0;color:var(--ink2)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tile .k{font-size:13px;color:var(--ink2)}
+.tile .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+.tile .d{font-size:12px;color:var(--ink2)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.tbl th,.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{font-size:12px;color:var(--ink2);font-weight:500;white-space:nowrap}
+.tbl td.n,.tbl th.n{text-align:right;white-space:nowrap}
+.tbl td.m{color:var(--ink2);font-size:13px}
+.tbl tr.grp td{background:var(--soft);font-weight:700;font-size:13px}
+.scroll{overflow-x:auto}
+.scroll.tall{max-height:380px;overflow:auto}
+.tbl tr.hl td{background:color-mix(in srgb,var(--s1) 16%,var(--surface));font-weight:700}
+.tbl tr[data-i]{cursor:pointer}
+.chartbox{position:relative}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink2);margin:0 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{width:26px;height:10px}
+.cap{font-size:13px;color:var(--ink2);margin:6px 0 0}
+svg.ch{display:block;width:100%;height:auto;overflow:visible}
+.tip{position:fixed;z-index:10;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12px;line-height:1.5;border-radius:6px;padding:6px 9px;max-width:240px;box-shadow:0 2px 8px rgba(0,0,0,.25);display:none}
+.pill{display:inline-flex;align-items:center;gap:4px;font-weight:500}
+.pill.ok{color:var(--ok)} .pill.bad{color:var(--crit)}
+.clr{font-size:13px;padding:4px 10px;margin-left:8px}
+.sechead{display:flex;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.sechead h2{margin:0}
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .side{border-right:0;border-bottom:1px solid var(--line)}
+  .side-in{position:static;padding:12px 16px}
+  .brand{padding:0 0 8px}
+  .menu{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}
+  .menu a{white-space:nowrap;padding:8px 12px}
+  .sidestat{display:none}
+  .wrap{padding:20px 16px 48px}
+  .in-grid,.two,.opts{grid-template-columns:minmax(0,1fr)}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pt{font-size:22px}
+}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+
+/* ---- 색 구분 레이어: 차분한 파랑(데이터) · 연붉음(규격) · 청록(관리한계) ---- */
+:root{--grp-data:#257de0;--grp-spec:#d9534f;--grp-ctl:#13a08a;--bg2:#e6eef9}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--grp-data:#4a9af0;--grp-spec:#ec7370;--grp-ctl:#2cc3ab;--bg2:#16202e}}
+:root[data-theme="dark"]{--grp-data:#4a9af0;--grp-spec:#ec7370;--grp-ctl:#2cc3ab;--bg2:#16202e}
+body{background:linear-gradient(180deg,var(--bg2) 0,var(--bg) 320px) no-repeat,var(--bg)}
+.side{background:linear-gradient(180deg,color-mix(in srgb,var(--s1) 7%,var(--surface)),var(--surface) 260px)}
+.brand{color:var(--s1)}
+.menu .no{background:color-mix(in srgb,var(--s1) 14%,var(--surface));color:var(--s1)}
+.menu a:hover{background:color-mix(in srgb,var(--s1) 8%,var(--surface))}
+.card{border-top:3px solid var(--s1);box-shadow:0 1px 2px rgba(20,40,70,.05)}
+.view .card:nth-of-type(even){border-top-color:var(--grp-ctl)}
+h2{display:flex;align-items:center;gap:8px}
+h2::before{content:"";width:4px;height:16px;border-radius:2px;background:var(--s1);flex:none}
+.view .card:nth-of-type(even) h2::before{background:var(--grp-ctl)}
+button{transition:background .15s,border-color .15s}
+button:not(.primary):not(.del):not(.toTbl):not([data-del]){background:color-mix(in srgb,var(--s1) 8%,var(--surface));border-color:color-mix(in srgb,var(--s1) 35%,var(--line));color:var(--ink)}
+button:not(.primary):not(.del):not([data-del]):hover{background:color-mix(in srgb,var(--s1) 16%,var(--surface))}
+/* 입력 표: 열 그룹별 옅은 색 */
+table.g thead th{background:color-mix(in srgb,var(--grp-data) 14%,var(--surface));border-bottom:2px solid var(--grp-data)}
+table.g thead th[data-c="7"],table.g thead th[data-c="8"]{background:color-mix(in srgb,var(--grp-spec) 15%,var(--surface));border-bottom-color:var(--grp-spec)}
+table.g thead th.rn,table.g thead th.dl,table.g thead th.corner{background:var(--soft);border-bottom-color:var(--line)}
+table.g td[data-c="7"],table.g td[data-c="8"]{background:color-mix(in srgb,var(--grp-spec) 5%,var(--surface))}
+table.g tbody tr:nth-child(even) td[data-c="0"],table.g tbody tr:nth-child(even) td[data-c="1"],table.g tbody tr:nth-child(even) td[data-c="2"],table.g tbody tr:nth-child(even) td[data-c="3"],table.g tbody tr:nth-child(even) td[data-c="4"],table.g tbody tr:nth-child(even) td[data-c="5"],table.g tbody tr:nth-child(even) td[data-c="6"]{background:color-mix(in srgb,var(--grp-data) 4%,var(--surface))}
+table.g td input{background:transparent}
+/* 한계 입력 상자: 라벨 색 점 */
+.limbox{border-left:4px solid var(--grp-spec)}
+.lim label::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--grp-ctl)}
+.lim label[for="lsl"]::before,.lim label[for="usl"]::before{background:var(--grp-spec)}
+.lim input{background:var(--surface)}
+.lim input#lsl:focus,.lim input#usl:focus{outline-color:var(--grp-spec)}
+.lim input#ucl:focus,.lim input#lcl:focus{outline-color:var(--grp-ctl)}
+.limbox .primary{background:var(--s1)}
+.sidestat{background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.tile{border-top:3px solid var(--grp-data)}
+.tile:nth-child(even){border-top-color:var(--grp-ctl)}
+.tile:nth-child(odd) .v{color:var(--grp-data)}
+.tile:nth-child(even) .v{color:var(--grp-ctl)}
+.tbl thead th{background:color-mix(in srgb,var(--s1) 8%,var(--surface))}
+.tbl tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--s1) 3%,var(--surface))}
+.themebox{margin:14px 10px 0}
+.themebox .k{font-size:12px;color:var(--ink2);margin-bottom:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button,.seg button:not(.primary):not(.del):not([data-del]){border:0;border-radius:0;padding:8px 6px;font-size:13px;background:var(--surface);color:var(--ink2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:not(.primary):not(.del):not([data-del]){background:var(--s1);color:#fff;font-weight:700}
+.seg button:focus-visible{outline-offset:-2px}
+
+/* ---- 흰색 배경 전용 재디자인 (검은색 배경 설정은 그대로) ---- */
+:root[data-theme="light"]{
+  --bg:#f6f7f9; --bg2:#f6f7f9; --surface:#ffffff; --ink:#1c2430; --ink2:#4a5565; --line:#e2e6ec; --soft:#f1f3f6;
+  --s1:#1f6fd1; --s2:#e8651f; --s3:#0e9a82;
+  --grp-data:#1f6fd1; --grp-spec:#cf4b47; --grp-ctl:#0e8f7a;
+  --crit:#c0292b; --ok:#16743a; --warn:#8a5a00;
+}
+:root[data-theme="light"] body{background:var(--bg)}
+:root[data-theme="light"] .side{background:#fff;border-right:1px solid var(--line)}
+:root[data-theme="light"] .brand{color:var(--ink)}
+:root[data-theme="light"] .menu .no{background:var(--soft);color:var(--ink2)}
+:root[data-theme="light"] .menu a:hover{background:var(--soft)}
+:root[data-theme="light"] .menu a[aria-current="page"]{background:#eaf2fc;color:#14498f}
+:root[data-theme="light"] .menu a[aria-current="page"] .no{background:var(--s1);color:#fff}
+:root[data-theme="light"] .sidestat{background:var(--soft)}
+:root[data-theme="light"] .card{border:1px solid var(--line);border-top:1px solid var(--line);box-shadow:0 1px 3px rgba(28,36,48,.06)}
+:root[data-theme="light"] .view .card:nth-of-type(even){border-top-color:var(--line)}
+:root[data-theme="light"] h2::before,:root[data-theme="light"] .view .card:nth-of-type(even) h2::before{background:var(--s1);width:3px;height:15px}
+:root[data-theme="light"] .tile{border:1px solid var(--line);border-top:3px solid var(--grp-data);box-shadow:0 1px 3px rgba(28,36,48,.05)}
+:root[data-theme="light"] .tile:nth-child(even){border-top-color:var(--grp-ctl)}
+:root[data-theme="light"] .tile:nth-child(odd) .v{color:#175fb5}
+:root[data-theme="light"] .tile:nth-child(even) .v{color:#0b7563}
+:root[data-theme="light"] button:not(.primary):not(.del):not([data-del]){background:#fff;border-color:#cfd6df;color:var(--ink)}
+:root[data-theme="light"] button:not(.primary):not(.del):not([data-del]):hover{background:var(--soft)}
+:root[data-theme="light"] .seg button,:root[data-theme="light"] .seg button:not(.primary):not(.del):not([data-del]){background:#fff;color:var(--ink2);border:0}
+:root[data-theme="light"] .seg button[aria-pressed="true"],:root[data-theme="light"] .seg button[aria-pressed="true"]:not(.primary):not(.del):not([data-del]){background:var(--s1);color:#fff}
+:root[data-theme="light"] input,:root[data-theme="light"] select,:root[data-theme="light"] textarea{border-color:#cfd6df}
+:root[data-theme="light"] .limbox{background:#fafbfc;border:1px solid var(--line);border-left:4px solid var(--grp-spec)}
+:root[data-theme="light"] .limbox input[readonly]{background:var(--soft)}
+:root[data-theme="light"] table.g thead th{background:#eef3fa;color:#27456b;border-bottom:2px solid var(--grp-data)}
+:root[data-theme="light"] table.g thead th[data-c="7"],:root[data-theme="light"] table.g thead th[data-c="8"]{background:#fbeeee;color:#8c2f2c;border-bottom-color:var(--grp-spec)}
+:root[data-theme="light"] table.g thead th.rn,:root[data-theme="light"] table.g thead th.dl,:root[data-theme="light"] table.g thead th.corner{background:var(--soft);color:var(--ink2);border-bottom-color:var(--line)}
+:root[data-theme="light"] table.g td[data-c="7"],:root[data-theme="light"] table.g td[data-c="8"]{background:#fffafa}
+:root[data-theme="light"] table.g tbody tr:nth-child(even) td[data-c="0"],:root[data-theme="light"] table.g tbody tr:nth-child(even) td[data-c="1"],:root[data-theme="light"] table.g tbody tr:nth-child(even) td[data-c="2"],:root[data-theme="light"] table.g tbody tr:nth-child(even) td[data-c="3"],:root[data-theme="light"] table.g tbody tr:nth-child(even) td[data-c="4"],:root[data-theme="light"] table.g tbody tr:nth-child(even) td[data-c="5"],:root[data-theme="light"] table.g tbody tr:nth-child(even) td[data-c="6"]{background:#f8fafd}
+:root[data-theme="light"] .tbl thead th{background:#f1f4f8;color:var(--ink2)}
+:root[data-theme="light"] .tbl tbody tr:nth-child(even) td{background:#fafbfc}
+:root[data-theme="light"] .selbox{background:rgba(31,111,209,.10)}
+.sechead .grow{flex:1}
+.cpbtn{padding:5px 12px;font-size:13px}
+.cpmsg{font-size:12px;color:var(--ok);margin-left:8px;min-width:0}
+.cpmsg.err{color:var(--crit)}
+.imgdlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:50;padding:16px}
+.imgdlg[hidden]{display:none}
+.imgdlg .box{background:var(--surface);color:var(--ink);border-radius:10px;max-width:min(960px,100%);max-height:100%;overflow:auto;padding:16px}
+.imgdlg img{display:block;max-width:100%;height:auto;border:1px solid var(--line);background:#fff}
+.imgdlg p{margin:0 0 10px;font-size:14px}
+table.g input[readonly]{color:var(--ink2);cursor:default}
+table.g td[data-c="6"] input[readonly]{background:color-mix(in srgb,var(--grp-data) 10%,transparent);font-weight:600}
+:root[data-theme="light"] table.g td[data-c="6"] input[readonly]{background:#eaf1fb}
+table.g{min-width:1000px}
+table.g td input{min-width:64px}
+.btns .danger{border-color:color-mix(in srgb,var(--crit) 45%,var(--line));color:var(--crit)}
+.btns .danger.armed{background:var(--crit);border-color:var(--crit);color:#fff}
+:root[data-theme="light"] .btns button.danger:not(.armed):not(.primary){color:var(--crit);border-color:#e3b5b5;background:#fff}
+.savestat{font-size:12px;color:var(--ink2);align-self:center;margin-left:4px}
+.sumbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.sumbar .m{font-size:12px;color:var(--ink2)}
+.cprev{position:fixed;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-top:3px solid var(--ok);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 12px;z-index:40}
+.cprev[hidden]{display:none}
+.cprev .ch2{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px}
+.cprev button{padding:3px 10px;font-size:12px}
+.cprev textarea{width:100%;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;resize:vertical;min-height:0}
+.cprev p{margin:6px 0 0;font-size:12px;color:var(--ink2)}
+.build{margin:12px 10px 0;font-size:11px;color:var(--ink2)}
+input.invalid,:root[data-theme="light"] input.invalid{border-color:var(--crit);background:color-mix(in srgb,var(--crit) 8%,var(--surface));outline:1px solid var(--crit)}
+#limerr{margin:10px 0 0;font-weight:700}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="side" aria-label="화면 메뉴"><div class="side-in">
+  <div class="brand">공정능력 · 관리도 계산기</div>
+  <ul class="menu">
+    <li><a href="#input" data-v="input"><span class="no">1</span>데이터 입력</a></li>
+    <li><a href="#summary" data-v="summary"><span class="no">2</span>요약</a></li>
+    <li><a href="#indices" data-v="indices"><span class="no">3</span>공정능력 지수</a></li>
+    <li><a href="#hist" data-v="hist"><span class="no">4</span>히스토그램</a></li>
+    <li><a href="#ctrl" data-v="ctrl"><span class="no">5</span>X-bar 관리도<span class="badge" id="b-ctrl" hidden></span></a></li>
+    <li><a href="#imr" data-v="imr"><span class="no">6</span>I-MR 관리도</a></li>
+    <li><a href="#table" data-v="table"><span class="no">7</span>데이터 표</a></li>
+  </ul>
+  <div class="sidestat" id="sidestat" aria-live="polite"></div>
+  <div class="build">버전 32 · UCL/CL/LCL 입력 제거</div>
+  <div class="themebox" role="group" aria-label="언어">
+    <div class="k">언어</div>
+    <div class="seg">
+      <button type="button" data-lang-set="ko" aria-pressed="true">한국어</button>
+      <button type="button" data-lang-set="zh" aria-pressed="false">中文</button>
+    </div>
+  </div>
+  <div class="themebox" role="group" aria-label="화면 배경">
+    <div class="k">화면 배경</div>
+    <div class="seg">
+      <button type="button" data-theme-set="light" aria-pressed="false">☀ 흰색</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false">☾ 검은색</button>
+    </div>
+  </div>
+</div></nav>
+<div class="wrap">
+<section class="view" id="v-input">
+  <header>
+    <h1 class="pt" tabindex="-1">데이터 입력</h1>
+    <p class="lede">Lot별 측정값과 규격·관리 한계를 붙여넣고 실행을 누르면 요약, 공정능력 지수, 히스토그램, X-bar 관리도, 데이터 표를 왼쪽 메뉴에서 골라 볼 수 있습니다.</p>
+  </header>
+
+  <section class="card" aria-labelledby="in-title">
+    <div class="gl" id="in-title">데이터 표</div>
+    <p class="hint top">엑셀에서 표를 복사한 뒤 맨 위 Lot 칸을 클릭하고 Ctrl+V 하세요. 제목 줄이 있어도 자동으로 건너뜁니다. 칸에 직접 입력해도 됩니다. 품번·품명은 Lot 옆 열에 입력합니다. V1·V2·V3 열에 값을 넣으면 측정값은 그 평균으로 자동 계산됩니다(자동 계산된 칸은 직접 고칠 수 없습니다). LSL·USL은 표에 직접 입력한 값이 우선하고, 표의 해당 열이 비어 있으면 아래 규격·관리한계 칸의 값이 계산에 쓰입니다. 마우스로 드래그하면 여러 칸이 선택되고, Ctrl+C로 복사하거나 Delete로 지울 수 있습니다. 행 번호나 열 이름을 누르면 행 전체·열 전체가 선택됩니다.</p>
+    <div id="gridarea">
+      <div class="gridwrap" id="gridwrap" tabindex="0" role="group" aria-label="데이터 표. 드래그하면 여러 칸이 선택되고 Ctrl+C로 복사할 수 있습니다.">
+        <table class="g" id="grid">
+          <thead><tr><th class="rn corner" title="전체 선택">#</th><th data-c="0">Lot</th><th data-c="1">품번</th><th data-c="2">품명</th><th data-c="3">V1</th><th data-c="4">V2</th><th data-c="5">V3</th><th data-c="6" title="V1~V3 값을 넣으면 평균으로 자동 계산됩니다">측정값</th><th data-c="7">LSL</th><th data-c="8">USL</th><th class="dl"><span class="sr">삭제</span></th></tr></thead>
+          <tbody id="gbody"></tbody>
+        </table>
+        <div class="selbox" id="selbox" hidden></div>
+      </div>
+      <div class="gstat" id="gstat" aria-live="polite"></div>
+    </div>
+    <div class="btns gb">
+      <button id="run" class="primary" type="button">실행</button>
+      <button id="addrow" type="button">행 추가</button>
+      <button id="sample" type="button">예시 데이터</button>
+      <button id="clear" type="button" title="표의 내용만 비웁니다">표 비우기</button>
+      <button id="reset" type="button" class="danger" title="표, 한계값, 옵션과 저장된 데이터를 모두 지웁니다">초기화</button>
+      <span class="savestat" id="savestat"></span>
+    </div>
+    <p class="hint">Enter는 아래 칸으로 이동, Ctrl+Enter는 실행입니다. LSL, USL은 첫 행 값만 쓰므로 모든 행에 채울 필요가 없습니다.</p>
+    <div id="msg" role="status" aria-live="polite"></div>
+  </section>
+  <section class="card optcard" aria-labelledby="opt-title">
+    <div class="gl" id="opt-title">규격·관리 한계와 옵션</div>
+    <div class="opts">
+      <div class="limbox">
+        <p class="t">규격 한계 직접 입력</p>
+        <p class="s">LSL·USL은 표의 해당 열이 비어 있을 때만 이 칸의 값이 쓰이고, 표에 값이 있으면 표 값이 우선합니다. [표에 모두 입력]을 누르면 LSL·USL이 표의 해당 열에 한 번에 채워집니다. 관리도의 UCL·CL·LCL은 입력하지 않고 데이터로 자동 계산됩니다.</p>
+        <div class="lim">
+          <div><label for="lsl">규격 하한 (LSL)</label><input id="lsl" type="text" inputmode="decimal" autocomplete="off"></div>
+          <div><label for="usl">규격 상한 (USL)</label><input id="usl" type="text" inputmode="decimal" autocomplete="off"></div>
+        </div>
+        <div id="limerr" class="note err" role="alert" hidden></div>
+        <div class="allrow"><button type="button" class="primary" id="allToTbl">표에 모두 입력</button><span class="tmsg" id="tm-all" aria-live="polite"></span></div>
+      </div>
+      <div class="in-opts">
+        <div><label for="target">목표값 (선택, Cpm 계산용)</label><input id="target" type="text" inputmode="decimal" placeholder="예: -1.30" autocomplete="off"></div>
+        <div><label for="sw">군내 표준편차 직접 입력 (선택)</label><input id="sw" type="text" inputmode="decimal" placeholder="비우면 이동범위로 계산" autocomplete="off"></div>
+        <div><label for="bw">히스토그램 구간 폭 (선택)</label><input id="bw" type="text" inputmode="decimal" placeholder="비우면 자동" autocomplete="off"></div>
+        <div><label for="view">히스토그램 보기 범위</label>
+          <select id="view"><option value="spec">규격 전체 (Minitab 방식)</option><option value="data">데이터 확대</option></select></div>
+      </div>
+    </div>
+  </section>
+</section>
+<section class="view" id="v-summary" hidden></section>
+<section class="view" id="v-indices" hidden></section>
+<section class="view" id="v-hist" hidden></section>
+<section class="view" id="v-ctrl" hidden></section>
+<section class="view" id="v-imr" hidden></section>
+<section class="view" id="v-table" hidden></section>
+</div>
+</div>
+<div class="imgdlg" id="imgdlg" hidden><div class="box" role="dialog" aria-label="차트 이미지"><p id="imgdlgp"></p><img id="imgdlgi" alt="차트 이미지"><textarea id="imgdlgt" readonly rows="10" hidden style="width:100%;min-width:min(520px,80vw);font:13px/1.5 ui-monospace,Menlo,Consolas,monospace"></textarea><div style="margin-top:10px"><button type="button" id="imgdlgx">닫기</button></div></div></div>
+<div class="cprev" id="cprev" hidden role="status"><div class="ch2"><b>방금 복사한 내용</b><button type="button" id="cprevx" aria-label="닫기">닫기</button></div><textarea id="cprevt" readonly rows="8" spellcheck="false"></textarea><p>이 내용이 붙여넣기로 나와야 합니다. 다르게 붙여넣어지면 위 상자를 눌러 Ctrl+A → Ctrl+C로 직접 복사하세요.</p></div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- 통계 함수 ---------- */
+function erfc(x){
+  var z=Math.abs(x), t=1/(1+0.5*z);
+  var r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));
+  return x>=0?r:2-r;
+}
+function cdf(z){ return 0.5*erfc(-z/Math.SQRT2); }
+function pdf(x,m,s){ var z=(x-m)/s; return Math.exp(-0.5*z*z)/(s*Math.sqrt(2*Math.PI)); }
+function toNum(c){
+  if(c===undefined||c===null) return NaN;
+  var t=String(c).trim().replace(/[−–—]/g,'-');
+  if(t===''||t==='*') return NaN;
+  var v=Number(t); return isFinite(v)?v:NaN;
+}
+function niceNum(r){ var e=Math.floor(Math.log10(r)), f=r/Math.pow(10,e); var nf=f<=1?1:f<=2?2:f<=5?5:10; return nf*Math.pow(10,e); }
+function niceTicks(a,b,count){
+  var step=niceNum((b-a)/count), out=[], v=Math.ceil(a/step-1e-9)*step;
+  for(;v<=b+step*1e-9;v+=step) out.push(+v.toPrecision(12));
+  return {ticks:out,step:step};
+}
+function fmtTick(v,step){ var d=Math.max(0,Math.ceil(-Math.log10(step)-1e-9)); return clean(v.toFixed(Math.min(d,8))); }
+function clean(s){ return /^-0(\.0+)?$/.test(s)?s.slice(1):s; }
+function fmt(v,d){ return isFinite(v)?clean(v.toFixed(d)):'*'; }
+function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+/* ---------- 붙여넣은 표 해석 ---------- */
+var NAMES=[
+  ['lot',/^(lot|로트|배치|batch|id|no|번호|순번|품번lot)/],
+  ['pname',/^(품명|제품명|partname|itemname|name|이름)/],
+  ['pn',/^(품번|제품번호|partno|partnumber|partnum|itemno|pn$)/],
+  ['v1',/^(v1|값1|측정1|x1)$/],
+  ['v2',/^(v2|값2|측정2|x2)$/],
+  ['v3',/^(v3|값3|측정3|x3)$/],
+  ['val',/^(측정값|측정|xbar|x̄|x-bar|값|value|data|measurement|sample|표본|평균)/],
+  ['lsl',/^(lsl|규격하한|하한|speclower)/],
+  ['usl',/^(usl|규격상한|상한|specupper)/],
+  ['ucl',/^(ucl|관리상한|upperlimit)/],
+  ['lcl',/^(lcl|관리하한|lowerlimit)/],
+  ['cl',/^(cl|중심선|centerline)$/],
+  ['target',/^(target|목표|목표값|타깃)/]
+];
+function normName(c){ return String(c).toLowerCase().replace(/[\s_()（）\[\]]/g,'').replace(/-/g,function(){return '';}).replace('xbar','xbar'); }
+function parse(text){
+  var notes=[];
+  var lines=String(text).replace(/\r/g,'').split('\n').map(function(s){return s.trim();})
+    .filter(function(s){ return s && !/^[.…\s]+$/.test(s); });
+  if(!lines.length) throw new Error('데이터가 비어 있습니다. 엑셀에서 표를 복사해 붙여넣거나 [예시 데이터]를 눌러 보세요.');
+  var hasTab=lines.some(function(l){return l.indexOf('\t')>=0;});
+  var sep=hasTab?/\t/:(lines.some(function(l){return l.indexOf(',')>=0;})?/\s*,\s*/:/\s+/);
+  var rows=lines.map(function(l){return l.split(sep).map(function(c){return c.trim();});});
+
+  var map={}, header=false;
+  var first=rows[0].map(normName);
+  var hits=0;
+  first.forEach(function(c,j){
+    for(var k=0;k<NAMES.length;k++){
+      if(NAMES[k][1].test(c) && map[NAMES[k][0]]===undefined){ map[NAMES[k][0]]=j; hits++; break; }
+    }
+  });
+  if(hits>=1 && rows[0].some(function(c){return isNaN(toNum(c));})){ header=true; rows=rows.slice(1); }
+  else map={};
+  if(!rows.length) throw new Error('제목 줄만 있고 데이터 행이 없습니다.');
+
+  var noLot=false;
+  if(!header){
+    var c0=rows.filter(function(r){return !isNaN(toNum(r[0]));}).length;
+    if(c0>=Math.ceil(rows.length*0.8)){ noLot=true; notes.push('Lot 열이 없어서 첫 열을 측정값으로 보고 순번을 Lot 이름으로 썼습니다.'); }
+    var order=noLot?['val','v1','v2','v3','lsl','usl','ucl','cl','lcl']:['lot','val','v1','v2','v3','lsl','usl','ucl','cl','lcl'];
+    order.forEach(function(k,j){ map[k]=j; });
+  } else {
+    var pos={lot:0,val:1,lsl:2,usl:3,ucl:4,cl:5,lcl:6};
+    ['val'].forEach(function(k){ if(map[k]===undefined){ map[k]=pos[k]; notes.push('측정값 열의 제목을 찾지 못해 2번째 열을 측정값으로 보았습니다.'); } });
+  }
+  var lots=[], vals=[], vv=[], pns=[], pnames=[], skipped=0;
+  rows.forEach(function(r,i){
+    var v=toNum(r[map.val]);
+    var vs=['v1','v2','v3'].map(function(k){ return map[k]===undefined?NaN:toNum(r[map[k]]); }).filter(isFinite);
+    if(!isFinite(v)&&vs.length) v=vs.reduce(function(a,b){return a+b;},0)/vs.length;
+    if(!isFinite(v)){ skipped++; return; }
+    var lot=(map.lot!==undefined && r[map.lot]!==undefined && r[map.lot]!=='')?r[map.lot]:String(vals.length+1);
+    if(noLot) lot=String(vals.length+1);
+    var pnv=(map.pn!==undefined&&r[map.pn]!==undefined)?r[map.pn]:'', pnm=(map.pname!==undefined&&r[map.pname]!==undefined)?r[map.pname]:'';
+    lots.push(lot); vals.push(v); vv.push(vs); pns.push(pnv); pnames.push(pnm);
+  });
+  if(skipped) notes.push('측정값이 숫자가 아닌 '+skipped+'개 행은 제외했습니다.');
+  function firstOf(key){
+    if(map[key]===undefined) return {v:NaN,mixed:false};
+    var arr=[]; rows.forEach(function(r){ var v=toNum(r[map[key]]); if(isFinite(v)) arr.push(v); });
+    if(!arr.length) return {v:NaN,mixed:false};
+    var mixed=arr.some(function(v){return Math.abs(v-arr[0])>1e-12;});
+    return {v:arr[0],mixed:mixed};
+  }
+  var lim={};
+  ['lsl','usl','ucl','cl','lcl','target'].forEach(function(k){
+    var f=firstOf(k); lim[k]=f.v;
+    if(f.mixed) notes.push(k.toUpperCase()+' 값이 행마다 달라서 첫 값('+f.v+')을 사용했습니다.');
+  });
+  return {lots:lots,pns:pns,pnames:pnames,vals:vals,vv:vv,lim:lim,notes:notes};
+}
+
+/* ---------- 계산 ---------- */
+function lgamma(z){
+  var g=7,c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if(z<0.5) return Math.log(Math.PI/Math.abs(Math.sin(Math.PI*z)))-lgamma(1-z);
+  z-=1; var x=c[0]; for(var i=1;i<g+2;i++) x+=c[i]/(z+i);
+  var t=z+g+0.5; return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);
+}
+function c4(m){ return Math.sqrt(2/(m-1))*Math.exp(lgamma(m/2)-lgamma((m-1)/2)); }
+function capIdx(u,l,m,s){
+  var both=isFinite(u)&&isFinite(l);
+  var p=both?(u-l)/(6*s):NaN;
+  var pl=isFinite(l)?(m-l)/(3*s):NaN;
+  var pu=isFinite(u)?(u-m)/(3*s):NaN;
+  var c=[pl,pu].filter(isFinite);
+  return {p:p,pl:pl,pu:pu,pk:c.length?Math.min.apply(null,c):NaN};
+}
+function limErr(msg,fields){ var e=new Error(msg); e.limit=true; e.fields=fields; return e; }
+function analyze(P,opt){
+  opt=opt||{};
+  var x=P.vals, n=x.length, notes=P.notes.slice();
+  if(n<2) throw new Error('측정값이 2개 이상 있어야 표준편차를 계산할 수 있습니다. 지금은 '+n+'개입니다.');
+  var xmean=x.reduce(function(a,b){return a+b;},0)/n;
+  var mr=[]; for(var i=1;i<n;i++) mr.push(Math.abs(x[i]-x[i-1]));
+  var mrbar=mr.reduce(function(a,b){return a+b;},0)/mr.length;
+  var swAuto=mrbar/1.128;
+  /* 공정능력 계산용 개별 값: V1~V3가 있는 행은 그 값들을, 없는 행은 측정값 1개를 쓴다 */
+  var y=[], yRow=[], hasV=false, ssw=0, dfw=0;
+  for(var ri=0;ri<n;ri++){
+    var vs=(P.vv&&P.vv[ri])?P.vv[ri]:[];
+    if(vs.length>1){
+      hasV=true;
+      var vm=vs.reduce(function(a,b){return a+b;},0)/vs.length;
+      vs.forEach(function(v){ y.push(v); yRow.push(ri); ssw+=(v-vm)*(v-vm); });
+      dfw+=vs.length-1;
+    } else if(vs.length===1){ y.push(vs[0]); yRow.push(ri); }
+    else { y.push(x[ri]); yRow.push(ri); }
+  }
+  var N=y.length;
+  var mean=y.reduce(function(a,b){return a+b;},0)/N;
+  var sd=Math.sqrt(y.reduce(function(a,b){return a+(b-mean)*(b-mean);},0)/(N-1));
+  var swCap=swAuto, swCapSrc='이동범위 평균 ÷ 1.128';
+  if(hasV&&dfw>0){ swCap=Math.sqrt(ssw/dfw)/c4(dfw+1); swCapSrc='합동 표준편차(V1~V3) ÷ c4'; }
+  var sw=(opt.sw>0)?opt.sw:swCap;
+  var swSrc=(opt.sw>0)?'직접 입력':swCapSrc;
+  var man={lsl:isFinite(opt.lsl),usl:isFinite(opt.usl),ucl:false,cl:false,lcl:false};
+  var L=man.lsl?opt.lsl:P.lim.lsl, U=man.usl?opt.usl:P.lim.usl;
+  if(!isFinite(L)&&!isFinite(U)) notes.push('LSL·USL이 없어 공정능력 지수는 계산하지 못했습니다. 관리도만 표시합니다.');
+  else if(!isFinite(L)||!isFinite(U)) notes.push('LSL 또는 USL 한쪽만 있어 한쪽 지수(PPL 또는 PPU, CPL 또는 CPU)만 계산했습니다.');
+  if(isFinite(L)&&isFinite(U)&&L>=U) throw limErr('USL('+U+')이 LSL('+L+')보다 작거나 같습니다. 규격 상한(USL)은 규격 하한(LSL)보다 커야 합니다.',['lsl','usl']);
+  if(N<20) notes.push('측정값이 '+N+'개로 적습니다. 지수의 신뢰도를 위해 보통 20~25개 이상을 권장합니다.');
+  if(sd===0||sw===0) notes.push('모든 측정값이 같거나 이동범위가 0이라 표준편차가 0입니다. 지수는 계산할 수 없습니다.');
+  var ucl=NaN, cl=NaN, lcl=NaN, limAuto=false;
+  if(!isFinite(ucl)||!isFinite(lcl)||!isFinite(cl)){
+    var w=3*swAuto;
+    if(!isFinite(cl)) cl=xmean; if(!isFinite(ucl)) ucl=xmean+w; if(!isFinite(lcl)) lcl=xmean-w;
+    limAuto=true;
+  }
+  if(hasV) notes.push('표본 N은 V1~V3 개별 값 '+N+'개 기준입니다. 평균·표준편차·공정능력 지수·히스토그램·PPM은 이 '+N+'개로 계산하고, X-bar·I-MR 관리도는 Lot(행)별 평균 '+n+'점으로 그립니다. 군내 표준편차는 부분군(V1~V3) 합동 표준편차 ÷ c4입니다.');
+  var ov=(sd>0)?capIdx(U,L,mean,sd):{p:NaN,pl:NaN,pu:NaN,pk:NaN};
+  var wi=(sw>0)?capIdx(U,L,mean,sw):{p:NaN,pl:NaN,pu:NaN,pk:NaN};
+  var T=P.lim.target; if(isFinite(opt.target)) T=opt.target;
+  var cpm=(isFinite(T)&&isFinite(U)&&isFinite(L)&&sd>0)?(U-L)/(6*Math.sqrt(sd*sd+(mean-T)*(mean-T))):NaN;
+  var below=isFinite(L)?y.filter(function(v){return v<L;}).length:NaN;
+  var above=isFinite(U)?y.filter(function(v){return v>U;}).length:NaN;
+  var ppm={
+    obsL:isFinite(L)?below/N*1e6:NaN, obsU:isFinite(U)?above/N*1e6:NaN,
+    ovL:(isFinite(L)&&sd>0)?cdf((L-mean)/sd)*1e6:NaN, ovU:(isFinite(U)&&sd>0)?(1-cdf((U-mean)/sd))*1e6:NaN,
+    wiL:(isFinite(L)&&sw>0)?cdf((L-mean)/sw)*1e6:NaN, wiU:(isFinite(U)&&sw>0)?(1-cdf((U-mean)/sw))*1e6:NaN
+  };
+  var flags=x.map(function(v){ return v>ucl?'hi':(v<lcl?'lo':''); });
+  var ooc=flags.filter(Boolean).length;
+
+  /* 히스토그램 구간: 데이터 값이 구간 중앙에 오도록 맞춘다 */
+  var sorted=y.slice().sort(function(a,b){return a-b;}), mn=sorted[0], mx=sorted[N-1], range=mx-mn;
+  var gran=Infinity; for(var j=1;j<N;j++){ var d=+(sorted[j]-sorted[j-1]).toPrecision(10); if(d>0&&d<gran) gran=d; }
+  var bw;
+  if(opt.bw>0) bw=opt.bw;
+  else if(!isFinite(gran)) bw=Math.abs(mean)*0.01||1;
+  else if(range/gran<=40) bw=gran;
+  else bw=niceNum(range/(Math.ceil(Math.log2(N))+1));
+  var start=Math.round(mn/bw)*bw-bw/2;
+  var nb=Math.floor((mx-start)/bw+1e-9)+1;
+  var counts=new Array(nb).fill(0);
+  var binOf=y.map(function(v){ var k=Math.floor((v-start)/bw+1e-9); k=Math.max(0,Math.min(nb-1,k)); counts[k]++; return k; });
+  var dens=counts.map(function(c){return c/(N*bw);});
+  var xmin,xmax;
+  var useSpec=(opt.view!=='data')&&isFinite(L)&&isFinite(U);
+  if(useSpec){
+    var a=Math.min(L,start), b=Math.max(U,start+nb*bw), pad=(b-a)*0.03;
+    xmin=a-pad; xmax=b+pad;
+  } else {
+    var a2=Math.min(start,mean-4*sd), b2=Math.max(start+nb*bw,mean+4*sd);
+    if(!(b2>a2)){ a2=mean-1; b2=mean+1; }
+    var pd=(b2-a2)*0.04; xmin=a2-pd; xmax=b2+pd;
+  }
+  var outside=[];
+  if(isFinite(L)&&(L<xmin||L>xmax)) outside.push('LSL '+L);
+  if(isFinite(U)&&(U<xmin||U>xmax)) outside.push('USL '+U);
+  var ymax=Math.max.apply(null,dens);
+  if(sd>0) ymax=Math.max(ymax,pdf(mean,mean,sd));
+  if(sw>0) ymax=Math.max(ymax,pdf(mean,mean,sw));
+  ymax*=1.1;
+
+  return {man:man,n:n,N:N,y:y,yRow:yRow,hasV:hasV,lots:P.lots,pns:P.pns,pnames:P.pnames,vv:P.vv,x:x,mean:mean,sd:sd,sw:sw,swSrc:swSrc,mrbar:mrbar,L:L,U:U,T:T,ucl:ucl,cl:cl,lcl:lcl,limAuto:limAuto,
+    ov:ov,wi:wi,cpm:cpm,ppm:ppm,flags:flags,ooc:ooc,notes:notes,
+    hist:{start:start,bw:bw,nb:nb,counts:counts,dens:dens,binOf:binOf,xmin:xmin,xmax:xmax,ymax:ymax,outside:outside,useSpec:useSpec}};
+}
+if(typeof module!=='undefined'&&module.exports){ module.exports={parse:parse,analyze:analyze,fmt:fmt}; }
+if(typeof document==='undefined'||!document.getElementById) return;
+
+/* ---------- 화면 ---------- */
+var SAMPLE_ROWS=[
+ ['1','P-1001','샤프트','2.69','2.67','2.70','2.69','2.50','4.50'],
+ ['2','P-1001','샤프트','2.67','2.75','2.67','2.70','2.50','4.50'],
+ ['3','P-1001','샤프트','2.70','2.74','2.76','2.73','2.50','4.50'],
+ ['4','P-1001','샤프트','2.74','2.81','2.71','2.75','2.50','4.50'],
+ ['5','P-1001','샤프트','2.69','2.80','2.81','2.77','2.50','4.50'],
+ ['6','P-1001','샤프트','2.73','2.73','2.71','2.72','2.50','4.50'],
+ ['7','P-1001','샤프트','2.66','2.62','2.65','2.64','2.50','4.50'],
+ ['8','P-1001','샤프트','2.73','2.77','2.74','2.75','2.50','4.50'],
+ ['9','P-1001','샤프트','2.66','2.65','2.64','2.65','2.50','4.50'],
+ ['10','P-1001','샤프트','2.94','3.02','2.94','2.97','2.50','4.50'],
+ ['11','P-1001','샤프트','2.95','3.02','3.01','2.99','2.50','4.50'],
+ ['12','P-1001','샤프트','2.84','2.94','2.96','2.91','2.50','4.50']
+];
+var $=function(id){return document.getElementById(id);};
+var HEAD=['Lot','품번','품명','V1','V2','V3','측정값','LSL','USL'], NC=9, CV=[3,4,5], CVAL=6;
+var GCOLS=['lot','pn','pname','v1','v2','v3','val','lsl','usl'];
+var G=[];
+var SEL=null;
+function blankRow(){ return ['','','','','','','','','']; }
+function setGrid(rows){
+  G=rows.map(function(r){ var a=r.slice(0,NC); while(a.length<NC) a.push(''); return a; });
+  if(!G.length) G=[blankRow()];
+  renderGrid();
+}
+function renderGrid(focus){
+  var tb=$('gbody'), h='';
+  G.forEach(function(r,i){
+    h+='<tr><td class="rn" data-r="'+i+'">'+(i+1)+'</td>';
+    for(var c=0;c<NC;c++){
+      h+='<td data-r="'+i+'" data-c="'+c+'"><input type="text" class="'+(c>2?'n':'')+'" data-r="'+i+'" data-c="'+c+'" value="'+esc(r[c])+'" aria-label="'+HEAD[c]+' '+(i+1)+'행" autocomplete="off" spellcheck="false"'+(c>2?' inputmode="decimal"':'')+'></td>';
+    }
+    h+='<td class="dl"><button type="button" class="del" data-del="'+i+'" aria-label="'+(i+1)+'행 삭제">×</button></td></tr>';
+  });
+  tb.innerHTML=h;
+  for(var q=0;q<G.length;q++) recalcRow(q);
+  SEL=null; paintSel();
+  if(focus) focusCell(focus[0],focus[1]);
+}
+function recalcRow(r){
+  var row=G[r]; if(!row) return;
+  var vs=CV.map(function(c){return toNum(row[c]);}).filter(isFinite);
+  var el=$('gbody').querySelector('input[data-r="'+r+'"][data-c="'+CVAL+'"]');
+  if(vs.length){
+    var avg=parseFloat((vs.reduce(function(a,b){return a+b;},0)/vs.length).toFixed(6));
+    row[CVAL]=String(avg);
+    if(el){ el.value=row[CVAL]; el.readOnly=true; el.title='V1~V3의 평균 (자동 계산)'; }
+  } else if(el){ el.readOnly=false; el.title=''; }
+}
+function focusCell(r,c){
+  var el=$('gbody').querySelector('input[data-r="'+r+'"][data-c="'+c+'"]');
+  if(el){ el.focus(); el.select(); }
+}
+function gridText(){
+  var lines=[HEAD.join('\t')];
+  G.forEach(function(r,i){
+    if(r.some(function(v){return String(v).trim()!=='';})){
+      var a=r.map(function(v){return String(v).replace(/[\t\r\n]/g,' ').trim();});
+      if(a[0]==='') a[0]=String(i+1);
+      lines.push(a.join('\t'));
+    }
+  });
+  return lines.join('\n');
+}
+var S={res:null,hl:[]};
+var LIMERR='';
+function clearLimErr(){ LIMERR=''; var b=$('limerr'); if(b){ b.hidden=true; b.textContent=''; } ['lsl','usl'].forEach(function(k){ var i=$(k); if(i){ i.classList.remove('invalid'); i.removeAttribute('aria-invalid'); } }); }
+function setLimErr(e){
+  clearLimErr(); LIMERR=e.message;
+  var b=$('limerr'); b.textContent=e.message; b.hidden=false;
+  (e.fields||[]).forEach(function(k){ var i=$(k); if(i&&i.value.trim()!==''){ i.classList.add('invalid'); i.setAttribute('aria-invalid','true'); } });
+}
+var tip=$('tip');
+
+function readOpts(){
+  return {target:toNum($('target').value), sw:toNum($('sw').value), bw:toNum($('bw').value), view:$('view').value,
+    lsl:toNum($('lsl').value), usl:toNum($('usl').value)};
+}
+function showMsg(list,isErr){
+  $('msg').innerHTML=list.map(function(t){ return '<div class="note '+(isErr?'err':'warn')+'">'+esc(t)+'</div>'; }).join('');
+}
+var STORE='spc-state-v1', storeOK=true;
+function optIds(){ return ['lsl','usl','target','sw','bw']; }
+function saveState(){
+  try{
+    var o={G:G,view:$('view').value}; optIds().forEach(function(k){ o[k]=$(k).value; });
+    localStorage.setItem(STORE,JSON.stringify(o));
+    storeOK=true; $('savestat').textContent='입력 내용은 이 브라우저에 자동 저장됩니다';
+  }catch(e){ storeOK=false; $('savestat').textContent='이 환경에서는 저장이 막혀 있어 새로고침하면 입력이 사라집니다'; }
+}
+function loadState(){
+  try{
+    var t=localStorage.getItem(STORE); if(!t) return false;
+    var o=JSON.parse(t);
+    if(!o||!Array.isArray(o.G)||!o.G.length) return false;
+    G=o.G.map(function(r){ if(Array.isArray(r)&&r.length>=10) r=[r[0],'',''].concat(r.slice(1,7)); var a=(Array.isArray(r)?r:[]).slice(0,NC).map(function(v){return v==null?'':String(v);}); while(a.length<NC) a.push(''); return a; });
+    optIds().forEach(function(k){ if(typeof o[k]==='string') $(k).value=o[k]; });
+    if(o.view==='spec'||o.view==='data') $('view').value=o.view;
+    return true;
+  }catch(e){ return false; }
+}
+function run(nav){
+  S.hl=[];
+  saveState();
+  clearLimErr();
+  try{
+    var P=parse(gridText());
+    ['lsl','usl'].forEach(function(k){
+      $(k).placeholder='';
+    });
+    var O=readOpts(), ign=[];
+    ['lsl','usl'].forEach(function(k){
+      if(isFinite(P.lim[k])){ if(isFinite(O[k])&&Math.abs(O[k]-P.lim[k])>1e-12) ign.push(k.toUpperCase()); O[k]=NaN; }
+    });
+    var R=analyze(P,O);
+    if(ign.length) R.notes.push('표에 '+ign.join('·')+' 값이 있어 표의 값을 사용했습니다. 입력칸의 값은 표의 해당 열이 비어 있을 때만 적용됩니다.');
+    S.res=R; showMsg(R.notes,false); render(); if(nav===true) go('summary');
+  }catch(e){
+    S.res=null; if(e.limit) setLimErr(e); renderEmpty(); showMsg([e.message],true); if(nav===true) go('input');
+  }
+}
+
+var TIPS={
+ pp:'공정 산포가 규격 폭에 얼마나 들어가는지 봅니다. 평균 치우침은 반영하지 않습니다.',
+ ppl:'평균에서 규격 하한까지 거리가 3σ의 몇 배인지 봅니다.',
+ ppu:'평균에서 규격 상한까지 거리가 3σ의 몇 배인지 봅니다.',
+ ppk:'PPL과 PPU 중 작은 값입니다. 규격에 더 가까운 쪽 기준으로 치우침까지 반영합니다.',
+ cpm:'목표값에서 벗어난 정도까지 벌점으로 반영합니다. 목표값이 있어야 계산합니다.'
+};
+function idxRows(o,pre,sigmaName,withCpm,R){
+  var P=pre==='P'?'P':'C';
+  var rows=[
+   [P+'p',o.p,'(USL − LSL) ÷ (6 × '+sigmaName+')',TIPS.pp],
+   [P+'PL',o.pl,'(평균 − LSL) ÷ (3 × '+sigmaName+')',TIPS.ppl],
+   [P+'PU',o.pu,'(USL − 평균) ÷ (3 × '+sigmaName+')',TIPS.ppu],
+   [P+'pk',o.pk,'PPL, PPU 중 작은 값',TIPS.ppk]
+  ];
+  if(pre==='P') rows.push(['Cpm',R.cpm,'(USL − LSL) ÷ (6 × √(σ² + (평균 − 목표)²))',TIPS.cpm]);
+  return rows.map(function(r){
+    return '<tr><td><b>'+r[0]+'</b></td><td class="n"><b>'+fmt(r[1],2)+'</b></td><td class="m">'+r[3]+'<br><span>공식: '+r[2]+'</span></td></tr>';
+  }).join('');
+}
+function verdict(R){
+  var k=R.ov.pk;
+  if(!isFinite(k)) return {cls:'',t:'공정능력을 판정할 수 없습니다',p:'규격(LSL·USL)과 표준편차가 있어야 판정합니다. 관리도는 아래에서 볼 수 있습니다.',ico:'q'};
+  var cls,t;
+  if(k>=1.67){cls='good';t='매우 우수 (Ppk '+fmt(k,2)+')';}
+  else if(k>=1.33){cls='good';t='양호 (Ppk '+fmt(k,2)+')';}
+  else if(k>=1.0){cls='mid';t='보통, 개선 필요 (Ppk '+fmt(k,2)+')';}
+  else {cls='bad';t='부족 (Ppk '+fmt(k,2)+')';}
+  var p='보통 Ppk 1.33 이상이면 양호하다고 봅니다.';
+  if(isFinite(R.L)&&isFinite(R.U)){
+    var mid=(R.L+R.U)/2, half=(R.U-R.L)/2, off=(R.mean-mid)/half*100;
+    p+=' 평균은 규격 중앙에서 '+(off>=0?'상한':'하한')+' 쪽으로 규격 반폭의 '+Math.abs(off).toFixed(1)+'% 치우쳐 있습니다.';
+  }
+  p+=R.ooc?' 관리 한계를 벗어난 Lot이 '+R.ooc+'개 있습니다.':' 모든 Lot이 관리 한계 안에 있습니다.';
+  return {cls:cls,t:t,p:p,ico:cls==='good'?'ok':(cls==='mid'?'w':'x')};
+}
+var ICO={
+ ok:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-7"/></svg>',
+ w:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2 21h20L12 3z"/><path d="M12 10v5M12 18.2v.1"/></svg>',
+ x:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>',
+ q:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.5 9.5a2.5 2.5 0 015 .3c0 1.7-2.5 2-2.5 3.7M12 17v.1"/></svg>'
+};
+var VIEWS={input:'데이터 입력',summary:'요약',indices:'공정능력 지수',hist:'히스토그램',ctrl:'X-bar 관리도',imr:'I-MR 관리도',table:'데이터 표'};
+function viewEl(n){ return $('v-'+n); }
+function setView(n,html){ viewEl(n).innerHTML='<header><h1 class="pt" tabindex="-1">'+VIEWS[n]+'</h1></header>'+html; }
+function renderEmpty(){
+  var e=LIMERR?('<div class="card empty"><div class="note err" role="alert">'+esc(LIMERR)+'</div><button type="button" data-go="input">데이터 입력으로 이동</button></div>'):'<div class="card empty"><p>표시할 결과가 없습니다. 데이터를 붙여넣고 실행을 누르세요.</p><button type="button" data-go="input">데이터 입력으로 이동</button></div>';
+  ['summary','indices','hist','ctrl','imr','table'].forEach(function(n){ setView(n,e); });
+  updateSide();
+}
+function updateSide(){
+  var R=S.res, box=$('sidestat'), b=$('b-ctrl');
+  if(!R){ box.innerHTML='<div class="k">현재 데이터</div>'+(LIMERR?'<div class="sv bad">입력 오류</div>':'<div>없음</div>'); b.hidden=true; return; }
+  var v=verdict(R);
+  box.innerHTML='<div class="k">현재 데이터</div><div>N <b>'+R.N+'</b> · Ppk <b>'+fmt(R.ov.pk,2)+'</b></div><div class="sv '+v.cls+'">'+esc(v.t.replace(/\s*\(.*\)$/,''))+'</div>';
+  b.hidden=!R.ooc; b.textContent='이탈 '+R.ooc;
+}
+function render(){
+  var R=S.res, v=verdict(R), h;
+  /* 2 요약 */
+  h='<div class="stack">';
+  h+='<div class="sumbar"><button class="cpbtn" type="button" data-copysum="all">요약 전체 복사</button><span class="cpmsg" data-cpmsg="all" aria-live="polite"></span><span class="m">전체 공정 능력 · 잠재적(군내) 공정 능력 · 공정 데이터 · PPM 4개 표를 한 번에 복사합니다</span></div>';
+  h+='<section class="card verdict '+v.cls+'" aria-label="판정">'+ICO[v.ico]+'<div class="vt">'+esc(v.t)+'</div><p>'+esc(v.p)+'</p></section>';
+  h+='<div class="tiles">'+
+    tile('Ppk',R.ov.pk,'전체 산포 기준, 규격에 가까운 쪽 여유')+
+    tile('Cpk',R.wi.pk,'군내 산포 기준, 규격에 가까운 쪽 여유')+
+    tile('Pp',R.ov.p,'전체 산포 기준, 규격 폭 대비')+
+    tile('Cp',R.wi.p,'군내 산포 기준, 규격 폭 대비')+'</div>';
+  function cpRows(a){ return a.map(function(r){ return '<tr><td>'+r[0]+'</td><td class="n"><b>'+fmt(r[1],2)+'</b></td></tr>'; }).join(''); }
+  h+='<div class="two cap2">'+
+    '<section class="card" id="sc-ov">'+hd('전체 공정 능력','ov')+'<div class="scroll"><table class="tbl"><tbody>'+
+      cpRows([['Pp',R.ov.p],['PPL',R.ov.pl],['PPU',R.ov.pu],['Ppk',R.ov.pk],['Cpm',R.cpm]])+
+    '</tbody></table></div></section>'+
+    '<section class="card" id="sc-wi">'+hd('잠재적(군내) 공정 능력','wi')+'<div class="scroll"><table class="tbl"><tbody>'+
+      cpRows([['Cp',R.wi.p],['CPL',R.wi.pl],['CPU',R.wi.pu],['Cpk',R.wi.pk]])+
+    '</tbody></table></div></section></div>';
+  h+='<div class="two">';
+  h+='<section class="card" id="sc-data">'+hd('공정 데이터','data')+'<div class="scroll"><table class="tbl"><tbody>'+
+    kv('규격 하한 (LSL)'+mk(R.man.lsl),isFinite(R.L)?R.L:'*')+kv('규격 상한 (USL)'+mk(R.man.usl),isFinite(R.U)?R.U:'*')+kv('목표값',isFinite(R.T)?R.T:'*')+
+    kv('표본 N',R.N)+kv('표본 평균',fmt(R.mean,5))+kv('표준편차 (전체)',fmt(R.sd,7))+
+    kv('표준편차 (군내)',fmt(R.sw,7)+'<br><span class="m">'+R.swSrc+'</span>')+
+    '</tbody></table></div></section>';
+  h+='<section class="card" id="sc-ppm">'+hd('PPM (100만 개당 규격 밖 개수)','ppm')+'<div class="scroll"><table class="tbl"><thead><tr><th></th><th class="n">관측</th><th class="n">기대 (전체)</th><th class="n">기대 (군내)</th></tr></thead><tbody>'+
+    '<tr><td>PPM &lt; 규격 하한</td><td class="n">'+fmt(R.ppm.obsL,2)+'</td><td class="n">'+fmt(R.ppm.ovL,2)+'</td><td class="n">'+fmt(R.ppm.wiL,2)+'</td></tr>'+
+    '<tr><td>PPM &gt; 규격 상한</td><td class="n">'+fmt(R.ppm.obsU,2)+'</td><td class="n">'+fmt(R.ppm.ovU,2)+'</td><td class="n">'+fmt(R.ppm.wiU,2)+'</td></tr>'+
+    '<tr><td><b>PPM 총계</b></td><td class="n"><b>'+fmt(sum2(R.ppm.obsL,R.ppm.obsU),2)+'</b></td><td class="n"><b>'+fmt(sum2(R.ppm.ovL,R.ppm.ovU),2)+'</b></td><td class="n"><b>'+fmt(sum2(R.ppm.wiL,R.ppm.wiU),2)+'</b></td></tr>'+
+    '</tbody></table></div><p class="cap">관측은 실제 측정값 중 규격 밖 비율, 기대는 정규분포를 가정한 예측입니다.</p></section>';
+  h+='</div>';
+  if(R.notes.length) h+='<section class="card"><h2>참고 사항</h2>'+R.notes.map(function(n){return '<div class="note warn">'+esc(n)+'</div>';}).join('')+'</section>';
+  h+='</div>';
+  setView('summary',h);
+  /* 3 공정능력 지수 */
+  h='<div class="two">'+
+    '<section class="card"><h2>전체 공정 능력 (Pp 계열)</h2><div class="scroll"><table class="tbl"><thead><tr><th>지수</th><th class="n">값</th><th>뜻과 공식</th></tr></thead><tbody>'+idxRows(R.ov,'P','σ전체',true,R)+'</tbody></table></div></section>'+
+    '<section class="card"><h2>잠재적(군내) 공정 능력 (Cp 계열)</h2><div class="scroll"><table class="tbl"><thead><tr><th>지수</th><th class="n">값</th><th>뜻과 공식</th></tr></thead><tbody>'+idxRows(R.wi,'C','σ군내',false,R)+'</tbody></table></div></section></div>';
+  setView('indices',h);
+  /* 4 히스토그램 */
+  h='<section class="card"><div class="sechead"><h2>공정 능력 히스토그램</h2><button class="clr" type="button" data-clr hidden>선택 해제</button><span class="grow"></span><button class="cpbtn" type="button" data-copychart="c1">차트 복사</button><span class="cpmsg" data-cpmsg="c1" aria-live="polite"></span></div>'+
+    '<div class="legend" id="lg1"></div><div class="chartbox" id="c1"></div><p class="cap" id="cap1"></p><div class="sel"></div></section>';
+  setView('hist',h);
+  /* 5 X-bar 관리도 */
+  h='<section class="card"><div class="sechead"><h2>X-bar 관리도</h2><button class="clr" type="button" data-clr hidden>선택 해제</button><span class="grow"></span><button class="cpbtn" type="button" data-copychart="c2">차트 복사</button><span class="cpmsg" data-cpmsg="c2" aria-live="polite"></span></div>'+
+    '<div class="legend" id="lg2"></div><div class="chartbox" id="c2"></div><p class="cap">점을 클릭하면 해당 Lot이 선택되고, 아래 버튼으로 데이터 표에서 볼 수 있습니다. 한계선과 같은 값은 이탈로 보지 않습니다.</p><div class="sel"></div></section>';
+  setView('ctrl',h);
+  h='<div class="chartnote" id="imrnote"></div>'+'<section class="card"><div class="sechead"><h2>I-MR 관리도</h2><button class="clr" type="button" data-clr hidden>선택 해제</button><span class="grow"></span><button class="cpbtn" type="button" data-copychart="c3">차트 복사</button><span class="cpmsg" data-cpmsg="c3" aria-live="polite"></span></div>'+
+    '<div class="chartbox" id="c3"></div><p class="cap" id="cap3"></p><div class="sel"></div></section>';
+  setView('imr',h);
+
+  /* 6 데이터 표 */
+  h='<section class="card"><div class="scroll tall"><table class="tbl" id="dt"><thead><tr><th>#</th><th>Lot</th><th>품번</th><th>품명</th><th class="n">측정값</th><th>관리 판정</th></tr></thead><tbody>';
+  for(var i=0;i<R.n;i++){
+    var f=R.flags[i];
+    var st=f==='hi'?'<span class="pill bad">▲ UCL 초과</span>':(f==='lo'?'<span class="pill bad">▼ LCL 미만</span>':'<span class="pill ok">✓ 정상</span>');
+    h+='<tr data-i="'+i+'" id="row'+i+'"><td class="m">'+(i+1)+'</td><td>'+esc(R.lots[i])+'</td><td>'+esc(R.pns[i]||'')+'</td><td>'+esc(R.pnames[i]||'')+'</td><td class="n">'+fmt(R.x[i],4)+'</td><td>'+st+'</td></tr>';
+  }
+  h+='</tbody></table></div><p class="cap">줄을 클릭하면 히스토그램과 관리도에서 해당 값이 강조됩니다.</p></section>';
+  setView('table',h);
+  updateSide(); redraw();
+}
+function hd(t,k){ return '<div class="sechead"><h2>'+t+'</h2><span class="grow"></span><button class="cpbtn" type="button" data-copysum="'+k+'" aria-label="'+t+' 복사">복사</button><span class="cpmsg" data-cpmsg="'+k+'" aria-live="polite"></span></div>'; }
+function sv(v,d){ return isFinite(v)?String(+v.toFixed(d)):'*'; }
+function fx(v,d){ return isFinite(v)?v.toFixed(d):'*'; }
+function sumText(key){ return trText(sumText0(key)); }
+function sumText0(key){
+  var R=S.res; if(!R) return '';
+  var T={};
+  T.ov=['전체 공정 능력','Pp\t'+fx(R.ov.p,2),'PPL\t'+fx(R.ov.pl,2),'PPU\t'+fx(R.ov.pu,2),'Ppk\t'+fx(R.ov.pk,2),'Cpm\t'+fx(R.cpm,2)].join('\n');
+  T.wi=['잠재적(군내) 공정 능력','Cp\t'+fx(R.wi.p,2),'CPL\t'+fx(R.wi.pl,2),'CPU\t'+fx(R.wi.pu,2),'Cpk\t'+fx(R.wi.pk,2)].join('\n');
+  T.data=['공정 데이터','규격 하한 (LSL)\t'+sv(R.L,8),'규격 상한 (USL)\t'+sv(R.U,8),'목표값\t'+sv(R.T,8),'표본 N\t'+R.N,'표본 평균\t'+fx(R.mean,5),
+    '표준편차 (전체)\t'+fx(R.sd,7),'표준편차 (군내)\t'+fx(R.sw,7)].join('\n');
+  T.ppm=['PPM (100만 개당 규격 밖 개수)','\t관측\t기대 (전체)\t기대 (군내)',
+    'PPM < 규격 하한\t'+fx(R.ppm.obsL,2)+'\t'+fx(R.ppm.ovL,2)+'\t'+fx(R.ppm.wiL,2),
+    'PPM > 규격 상한\t'+fx(R.ppm.obsU,2)+'\t'+fx(R.ppm.ovU,2)+'\t'+fx(R.ppm.wiU,2),
+    'PPM 총계\t'+fx(sum2(R.ppm.obsL,R.ppm.obsU),2)+'\t'+fx(sum2(R.ppm.ovL,R.ppm.ovU),2)+'\t'+fx(sum2(R.ppm.wiL,R.ppm.wiU),2)].join('\n');
+  if(key!=='all') return (T[key]||'').split('\n').slice(1).join('\n');
+  return [T.ov, T.wi, T.data, T.ppm].join('\n\n');
+}
+function selectNode(n){ try{ var r=document.createRange(); r.selectNodeContents(n); var sl=window.getSelection(); sl.removeAllRanges(); sl.addRange(r); }catch(e){} }
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-copysum]'); if(!b) return;
+  var key=b.getAttribute('data-copysum'), text=sumText(key);
+  if(!text){ cpNote(key,'먼저 실행하세요.',true); return; }
+  doCopy(text,function(ok){
+    if(ok) showPrev(text);
+    if(ok) cpNote(key,key==='all'?'4개 항목(전체 공정 능력 · 군내 공정 능력 · 공정 데이터 · PPM)을 모두 복사했습니다. 엑셀에 붙여넣기(Ctrl+V) 하세요.':'복사했습니다. 엑셀에 붙여넣기(Ctrl+V) 하세요.',false);
+    else { showTextDlg(text); cpNote(key,'',false); }
+  });
+});
+function sum2(a,b){ return (isFinite(a)&&isFinite(b))?a+b:(isFinite(a)?a:(isFinite(b)?b:NaN)); }
+function tile(k,v,d){ return '<div class="tile"><div class="k">'+k+'</div><div class="v">'+fmt(v,2)+'</div><div class="d">'+d+'</div></div>'; }
+function mk(b){ return b?' <span class="manual">직접 입력</span>':''; }
+function kv(k,v){ return '<tr><td>'+k+'</td><td class="n">'+v+'</td></tr>'; }
+
+function setHl(arr){
+  S.hl=arr;
+  document.querySelectorAll('#dt tr[data-i]').forEach(function(r){ r.classList.toggle('hl',arr.indexOf(+r.getAttribute('data-i'))>=0); });
+  document.querySelectorAll('[data-clr]').forEach(function(b){ b.hidden=!arr.length; });
+  updateSel(); redraw();
+}
+function updateSel(){
+  var R=S.res, html='';
+  if(R&&S.hl.length){
+    var names=S.hl.slice(0,3).map(function(i){ return esc(R.lots[i])+' ('+fmt(R.x[i],3)+')'; }).join(', ');
+    html='<span>선택: '+names+(S.hl.length>3?' 외 '+(S.hl.length-3)+'개':'')+'</span><button type="button" class="clr" data-go="table">데이터 표에서 보기</button>';
+  }
+  document.querySelectorAll('.sel').forEach(function(d){ d.innerHTML=html; });
+}
+var CUR='input';
+function showView(n){
+  if(!VIEWS[n]) n='input';
+  CUR=n;
+  Object.keys(VIEWS).forEach(function(k){ var e=viewEl(k); if(e) e.hidden=(k!==n); });
+  document.querySelectorAll('.menu a').forEach(function(a){
+    if(a.getAttribute('data-v')===n) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+  });
+  window.scrollTo(0,0);
+  if(n==='hist'||n==='ctrl'||n==='imr') redraw();
+  if(n==='table'&&S.hl.length){
+    var el=$('row'+S.hl[0]);
+    if(el) el.scrollIntoView({block:'center'});
+  }
+  var hd=viewEl(n).querySelector('h1'); if(hd){ try{ hd.focus({preventScroll:true}); }catch(e){} }
+}
+function go(n){ if(location.hash==='#'+n) showView(n); else location.hash='#'+n; }
+
+/* ---------- 차트 ---------- */
+var AX='var(--ink2)', GRID='var(--line)';
+function lgItem(svg,label){ return '<span>'+svg+label+'</span>'; }
+function swLine(color,dash,w){ return '<svg viewBox="0 0 26 10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" stroke="'+color+'" stroke-width="'+(w||2.4)+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/></svg>'; }
+function swBox(color){ return '<svg viewBox="0 0 26 10" aria-hidden="true"><rect x="5" y="0" width="16" height="10" rx="1.5" fill="'+color+'" fill-opacity=".78"/></svg>'; }
+function redraw(){
+  if(!S.res) return;
+  var R=S.res, c1=$('c1'), c2=$('c2'); if(!c1||!c2) return;
+  var W1=Math.max(300,c1.clientWidth), W2=Math.max(300,c2.clientWidth);
+  var c3=$('c3'), W3=Math.max(300,(c3?c3.clientWidth:W2));
+  c1.innerHTML=histSvg(R,W1); c2.innerHTML=ctrlSvg(R,W2); if(c3) c3.innerHTML=imrSvg(R,W3);
+  $('lg1').innerHTML=lgItem(swBox('var(--s1)'),'히스토그램')+(R.sd>0?lgItem(swLine('var(--s2)',null,2.6),'정규곡선 (전체)'):'')+(R.sw>0?lgItem(swLine('var(--s3)','6 4',2.6),'정규곡선 (군내)'):'')+((isFinite(R.L)||isFinite(R.U))?lgItem(swLine('var(--crit)','5 3',2),'규격 한계'):'');
+  $('lg2').innerHTML=lgItem('<svg viewBox="0 0 26 10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" stroke="var(--s1)" stroke-width="2"/><circle cx="13" cy="5" r="3.6" fill="var(--s1)"/></svg>','X-bar')+
+    lgItem(swLine('var(--ink2)','6 4',1.6),'UCL · LCL')+lgItem(swLine('var(--ink2)',null,1.2),'CL')+
+    (R.ooc?lgItem('<svg viewBox="0 0 26 10" aria-hidden="true"><path d="M13 0.5l5 4.5-5 4.5-5-4.5z" fill="var(--crit)"/></svg>','관리 한계 이탈'):'');
+  var cap='막대나 곡선 위에 마우스를 올리면 값이 보입니다. 막대를 클릭하면 해당 측정값이 선택되고, 아래 버튼으로 데이터 표에서 볼 수 있습니다.';
+  if(R.hist.outside.length) cap+=' 보기 범위 밖에 있는 한계: '+R.hist.outside.join(', ')+' (보기 범위를 "규격 전체"로 바꾸면 보입니다).';
+  $('cap1').textContent=cap;
+  bindHist(R,W1); bindCtrl(R,W2); if(c3){ bindImr(R,W3); var I=imrCalc(R);
+    var cp='위: '+(I.hasSub?'부분군 평균':'개별값(X)')+' 관리도 (한계: '+I.limSrc+'). 가운데: '+(I.hasSub?'부분군 평균의 이동범위(MR)':'이동범위(MR)')+' 관리도 — UCL = 3.267 × MR평균, LCL = 0.';
+    if(I.hasSub) cp+=' 아래: 부분군 표본 범위(R) 관리도 — UCL = D4 × R평균 (n='+I.nbar+'), LCL = D3 × R평균.';
+    cp+=' 빨간 ■는 이탈점이며 1 = 한계 밖, 2 = 9점 연속 중심선 한쪽. 이탈 '+I.nOoc+'개 부분군. 점을 클릭하면 해당 Lot이 선택됩니다.';
+    $('cap3').textContent=cp;
+    $('imrnote').innerHTML=I.hasSub?('<div class="note warn">'+I.m+'개 부분군(최대 n='+Math.max.apply(null,I.size)+')으로 3개 패널을 그렸습니다. 부분군 평균 = 측정값(V1~V3 평균), 표본 범위 = V1~V3의 최댓값 − 최솟값입니다.</div>'):'<div class="note warn">Lot마다 측정값이 1개라서 개별값·이동범위 2개 패널만 그렸습니다. 데이터 표의 V1·V2·V3 열에 값을 2개 이상 넣으면 표본 범위(R) 패널이 추가됩니다.</div>';
+  }
+  updateSel();
+}
+function histGeom(R,W){
+  var H=Math.round(Math.max(270,Math.min(380,W*0.42)));
+  var m={l:50,r:14,t:30,b:44};
+  var hs=R.hist, pw=W-m.l-m.r, ph=H-m.t-m.b;
+  return {H:H,m:m,pw:pw,ph:ph,X:function(v){return m.l+(v-hs.xmin)/(hs.xmax-hs.xmin)*pw;},Y:function(v){return m.t+ph-(v/hs.ymax)*ph;}};
+}
+function histSvg(R,W){
+  var g=histGeom(R,W), hs=R.hist, m=g.m, X=g.X, Y=g.Y, H=g.H, s='';
+  s+='<svg class="ch" id="hs" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="img" aria-label="공정 능력 히스토그램. 평균 '+fmt(R.mean,5)+', 표본 '+R.N+'개">';
+  var yt=niceTicks(0,hs.ymax,4);
+  yt.ticks.forEach(function(t){
+    s+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+Y(t)+'" y2="'+Y(t)+'" stroke="'+GRID+'" stroke-width="1"/>';
+    s+='<text x="'+(m.l-8)+'" y="'+(Y(t)+4)+'" text-anchor="end" font-size="11" fill="'+AX+'">'+fmtTick(t,yt.step)+'</text>';
+  });
+  s+='<text x="'+m.l+'" y="'+(m.t-14)+'" font-size="11" fill="'+AX+'">밀도</text>';
+  var xt=niceTicks(hs.xmin,hs.xmax,Math.max(3,Math.floor(g.pw/90)));
+  xt.ticks.forEach(function(t){
+    s+='<line x1="'+X(t)+'" x2="'+X(t)+'" y1="'+(m.t+g.ph)+'" y2="'+(m.t+g.ph+4)+'" stroke="'+AX+'"/>';
+    s+='<text x="'+X(t)+'" y="'+(m.t+g.ph+18)+'" text-anchor="middle" font-size="11" fill="'+AX+'">'+fmtTick(t,xt.step)+'</text>';
+  });
+  s+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+(m.t+g.ph)+'" y2="'+(m.t+g.ph)+'" stroke="'+AX+'"/>';
+  s+='<text x="'+(m.l+g.pw/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="12" fill="'+AX+'">측정값</text>';
+  s+='<defs><clipPath id="hclip"><rect x="'+m.l+'" y="'+(m.t-2)+'" width="'+g.pw+'" height="'+(g.ph+2)+'"/></clipPath></defs>';
+  /* 막대 */
+  var bwpx=Math.abs(X(hs.start+hs.bw)-X(hs.start));
+  for(var k=0;k<hs.nb;k++){
+    if(!hs.counts[k]) continue;
+    var x0=X(hs.start+k*hs.bw), w=Math.max(1,bwpx), top=Y(hs.dens[k]);
+    var on=S.hl.length&&S.hl.some(function(i){return hs.binOf[i]===k;});
+    s+='<rect data-b="'+k+'" x="'+x0+'" y="'+top+'" width="'+w+'" height="'+(m.t+g.ph-top)+'" rx="'+(w>6?2:0)+'" fill="var(--s1)" fill-opacity="'+(on?1:0.78)+'" stroke="'+(on?'var(--ink)':(w>5?'var(--surface)':'none'))+'" stroke-width="'+(on?2:1.5)+'"/>';
+  }
+  /* 곡선 */
+  function curve(sig){
+    var N=Math.max(120,Math.min(400,Math.round(g.pw/2))), d='';
+    for(var i=0;i<=N;i++){ var xv=hs.xmin+(hs.xmax-hs.xmin)*i/N; d+=(i?'L':'M')+X(xv).toFixed(1)+' '+Y(pdf(xv,R.mean,sig)).toFixed(1); }
+    return d;
+  }
+  if(R.sd>0) s+='<path clip-path="url(#hclip)" d="'+curve(R.sd)+'" fill="none" stroke="var(--s2)" stroke-width="2.4" stroke-linejoin="round"/>';
+  if(R.sw>0) s+='<path clip-path="url(#hclip)" d="'+curve(R.sw)+'" fill="none" stroke="var(--s3)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round"/>';
+  /* 규격선 */
+  function spec(v,label,anchor){
+    if(!isFinite(v)||v<hs.xmin||v>hs.xmax) return '';
+    var px=X(v), ax=anchor==='start'?px+6:px-6;
+    return '<line x1="'+px+'" x2="'+px+'" y1="'+(m.t-4)+'" y2="'+(m.t+g.ph)+'" stroke="var(--crit)" stroke-width="2" stroke-dasharray="5 3"/>'+
+      '<text x="'+ax+'" y="'+(m.t+8)+'" text-anchor="'+(anchor==='start'?'start':'end')+'" font-size="12" font-weight="700" fill="var(--crit)">'+label+' '+v+'</text>';
+  }
+  s+=spec(R.L,'규격 하한','start')+spec(R.U,'규격 상한','end');
+  s+='<line id="hxh" y1="'+m.t+'" y2="'+(m.t+g.ph)+'" stroke="'+AX+'" stroke-width="1" stroke-dasharray="2 3" style="display:none"/>';
+  s+='</svg>';
+  return s;
+}
+function ctrlGeom(R,W){
+  var H=Math.round(Math.max(270,Math.min(380,W*0.4)));
+  var m={l:56,r:Math.min(96,Math.max(60,W*0.12)),t:20,b:Math.min(86,40+(R.n>6?34:0))};
+  var lo=Math.min.apply(null,R.x.concat([R.lcl])), hi=Math.max.apply(null,R.x.concat([R.ucl]));
+  var pad=(hi-lo)*0.14||Math.abs(hi)*0.05||1; lo-=pad; hi+=pad;
+  var pw=W-m.l-m.r, ph=H-m.t-m.b;
+  return {H:H,m:m,lo:lo,hi:hi,pw:pw,ph:ph,
+    X:function(i){return m.l+(i+0.5)/R.n*pw;}, Y:function(v){return m.t+ph-(v-lo)/(hi-lo)*ph;}};
+}
+function ctrlSvg(R,W){
+  var g=ctrlGeom(R,W), m=g.m, X=g.X, Y=g.Y, H=g.H, s='';
+  s+='<svg class="ch" id="cs" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="img" aria-label="X-bar 관리도. UCL '+fmt(R.ucl,3)+', CL '+fmt(R.cl,3)+', LCL '+fmt(R.lcl,3)+', 이탈 '+R.ooc+'개">';
+  var yt=niceTicks(g.lo,g.hi,5);
+  yt.ticks.forEach(function(t){
+    s+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+Y(t)+'" y2="'+Y(t)+'" stroke="'+GRID+'" stroke-width="1"/>';
+    s+='<text x="'+(m.l-8)+'" y="'+(Y(t)+4)+'" text-anchor="end" font-size="11" fill="'+AX+'">'+fmtTick(t,yt.step)+'</text>';
+  });
+  s+='<text x="'+m.l+'" y="'+(m.t-6)+'" font-size="11" fill="'+AX+'">X-bar</text>';
+  var maxLab=Math.max(1,Math.floor(g.pw/(R.n>8?26:70))), step=Math.ceil(R.n/maxLab), rot=R.n>6;
+  for(var i=0;i<R.n;i+=step){
+    var lab=R.lots[i];
+    s+='<line x1="'+X(i)+'" x2="'+X(i)+'" y1="'+(m.t+g.ph)+'" y2="'+(m.t+g.ph+4)+'" stroke="'+AX+'"/>';
+    if(rot) s+='<text transform="translate('+X(i)+','+(m.t+g.ph+14)+') rotate(-38)" text-anchor="end" font-size="11" fill="'+AX+'">'+esc(lab)+'</text>';
+    else s+='<text x="'+X(i)+'" y="'+(m.t+g.ph+18)+'" text-anchor="middle" font-size="11" fill="'+AX+'">'+esc(lab)+'</text>';
+  }
+  s+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+(m.t+g.ph)+'" y2="'+(m.t+g.ph)+'" stroke="'+AX+'"/>';
+  function lim(v,label,dash,w){
+    return '<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--ink2)" stroke-width="'+w+'"'+(dash?' stroke-dasharray="6 4"':'')+'/>'+
+      '<text x="'+(W-m.r+6)+'" y="'+(Y(v)+4)+'" font-size="12" fill="var(--ink)">'+label+' '+fmt(v,3)+'</text>';
+  }
+  s+=lim(R.ucl,'UCL',true,1.6)+lim(R.cl,'CL',false,1.2)+lim(R.lcl,'LCL',true,1.6);
+  var d=''; for(var j=0;j<R.n;j++) d+=(j?'L':'M')+X(j).toFixed(1)+' '+Y(R.x[j]).toFixed(1);
+  s+='<path d="'+d+'" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>';
+  var r=R.n>60?3:(R.n>30?4:4.8);
+  for(var k=0;k<R.n;k++){
+    var on=S.hl.indexOf(k)>=0, px=X(k), py=Y(R.x[k]);
+    if(R.flags[k]){
+      s+='<path d="M'+px+' '+(py-r-2.5)+'l'+(r+2.5)+' '+(r+2.5)+'l-'+(r+2.5)+' '+(r+2.5)+'l-'+(r+2.5)+' -'+(r+2.5)+'z" fill="var(--crit)" stroke="'+(on?'var(--ink)':'var(--surface)')+'" stroke-width="2"/>';
+    } else {
+      s+='<circle cx="'+px+'" cy="'+py+'" r="'+(on?r+2:r)+'" fill="var(--s1)" stroke="'+(on?'var(--ink)':'var(--surface)')+'" stroke-width="2"/>';
+    }
+  }
+  s+='<line id="cxh" y1="'+m.t+'" y2="'+(m.t+g.ph)+'" stroke="'+AX+'" stroke-width="1" stroke-dasharray="2 3" style="display:none"/>';
+  s+='</svg>';
+  return s;
+}
+function showTip(html,cx,cy){
+  tip.innerHTML=html; tip.style.display='block';
+  var w=tip.offsetWidth, h=tip.offsetHeight;
+  var x=cx+14, y=cy+14;
+  if(x+w>window.innerWidth-8) x=cx-w-14;
+  if(y+h>window.innerHeight-8) y=cy-h-14;
+  tip.style.left=Math.max(4,x)+'px'; tip.style.top=Math.max(4,y)+'px';
+}
+function hideTip(){ tip.style.display='none'; }
+function localX(svg,e){ var r=svg.getBoundingClientRect(); return (e.clientX-r.left)*(svg.viewBox.baseVal.width/r.width); }
+function bindHist(R,W){
+  var svg=$('hs'); if(!svg) return;
+  var g=histGeom(R,W), hs=R.hist, xh=$('hxh');
+  svg.addEventListener('pointermove',function(e){
+    var px=localX(svg,e);
+    if(px<g.m.l||px>g.m.l+g.pw){ hideTip(); xh.style.display='none'; svg.style.cursor='default'; return; }
+    var xv=hs.xmin+(px-g.m.l)/g.pw*(hs.xmax-hs.xmin);
+    var k=Math.floor((xv-hs.start)/hs.bw+1e-9);
+    var inBin=k>=0&&k<hs.nb;
+    var c=inBin?hs.counts[k]:0;
+    xh.setAttribute('x1',px); xh.setAttribute('x2',px); xh.style.display='block';
+    svg.style.cursor=c?'pointer':'default';
+    var t='<b>측정값 '+fmt(xv,Math.max(3,Math.ceil(-Math.log10(hs.bw))+2))+'</b>';
+    if(inBin) t+='<br>구간 '+fmt(hs.start+k*hs.bw,4)+' ~ '+fmt(hs.start+(k+1)*hs.bw,4)+': '+c+'개 ('+(c/R.N*100).toFixed(1)+'%)';
+    if(R.sd>0) t+='<br>정규곡선(전체) 밀도 '+pdf(xv,R.mean,R.sd).toFixed(3);
+    if(R.sw>0) t+='<br>정규곡선(군내) 밀도 '+pdf(xv,R.mean,R.sw).toFixed(3);
+    showTip(t,e.clientX,e.clientY);
+  });
+  svg.addEventListener('pointerleave',function(){ hideTip(); xh.style.display='none'; });
+  svg.addEventListener('click',function(e){
+    var px=localX(svg,e), xv=hs.xmin+(px-g.m.l)/g.pw*(hs.xmax-hs.xmin);
+    var k=Math.floor((xv-hs.start)/hs.bw+1e-9);
+    if(k>=0&&k<hs.nb&&hs.counts[k]){
+      var idx=[]; hs.binOf.forEach(function(b,i){ if(b===k&&idx.indexOf(R.yRow[i])<0) idx.push(R.yRow[i]); });
+      setHl(idx);
+    } else setHl([]);
+  });
+}
+function bindCtrl(R,W){
+  var svg=$('cs'); if(!svg) return;
+  var g=ctrlGeom(R,W), xh=$('cxh');
+  function nearest(px){ var i=Math.round((px-g.m.l)/g.pw*R.n-0.5); return Math.max(0,Math.min(R.n-1,i)); }
+  svg.addEventListener('pointermove',function(e){
+    var px=localX(svg,e);
+    if(px<g.m.l-6||px>g.m.l+g.pw+6){ hideTip(); xh.style.display='none'; return; }
+    var i=nearest(px), f=R.flags[i];
+    xh.setAttribute('x1',g.X(i)); xh.setAttribute('x2',g.X(i)); xh.style.display='block';
+    svg.style.cursor='pointer';
+    showTip('<b>'+esc(R.lots[i])+'</b><br>X-bar '+fmt(R.x[i],4)+'<br>UCL '+fmt(R.ucl,4)+' · LCL '+fmt(R.lcl,4)+'<br>'+(f==='hi'?'▲ UCL 초과':(f==='lo'?'▼ LCL 미만':'✓ 관리 한계 안')),e.clientX,e.clientY);
+  });
+  svg.addEventListener('pointerleave',function(){ hideTip(); xh.style.display='none'; });
+  svg.addEventListener('click',function(e){ setHl([nearest(localX(svg,e))]); });
+}
+
+/* ---------- I-MR(-R) 관리도: Lot 이름이 같은 행은 한 부분군 ---------- */
+var D34={2:[0,3.267],3:[0,2.574],4:[0,2.282],5:[0,2.114],6:[0,2.004],7:[0.076,1.924],8:[0.136,1.864],9:[0.184,1.816],10:[0.223,1.777]};
+function imrCalc(R){
+  var names=[], idx=[], pos={}, i;
+  var hasV=!!(R.vv&&R.vv.some(function(a){return a.length>1;}));
+  if(hasV){
+    for(i=0;i<R.n;i++){ names.push(String(R.lots[i])); idx.push([i]); }
+  } else {
+    for(i=0;i<R.n;i++){
+      var k=String(R.lots[i]);
+      if(pos[k]===undefined){ pos[k]=names.length; names.push(k); idx.push([]); }
+      idx[pos[k]].push(i);
+    }
+  }
+  var m=names.length, mean=[], rng=[], size=[], hasSub=false;
+  idx.forEach(function(ix){
+    var v=hasV?R.vv[ix[0]]:ix.map(function(j){return R.x[j];});
+    var mu=hasV?R.x[ix[0]]:v.reduce(function(a,b){return a+b;},0)/v.length;
+    mean.push(mu); size.push(v.length);
+    if(v.length>1){ hasSub=true; rng.push(Math.max.apply(null,v)-Math.min.apply(null,v)); } else rng.push(NaN);
+  });
+  var mr=[NaN], sum2=0;
+  for(i=1;i<m;i++){ var d=Math.abs(mean[i]-mean[i-1]); mr.push(d); sum2+=d; }
+  var mrbar=m>1?sum2/(m-1):NaN, mrU=3.267*mrbar;
+  var gm=mean.reduce(function(a,b){return a+b;},0)/m;
+  var ucl,cl,lcl,limSrc;
+  if(!R.limAuto){ ucl=R.ucl; cl=R.cl; lcl=R.lcl; limSrc='데이터'; }
+  else { cl=gm; ucl=gm+3*mrbar/1.128; lcl=gm-3*mrbar/1.128; limSrc='평균 ± 3 × (MR평균 ÷ 1.128)'; }
+  var rv=rng.filter(isFinite), rbar=rv.length?rv.reduce(function(a,b){return a+b;},0)/rv.length:NaN;
+  var nbar=Math.round(size.filter(function(z){return z>1;}).reduce(function(a,b){return a+b;},0)/Math.max(1,size.filter(function(z){return z>1;}).length));
+  var dc=D34[Math.max(2,Math.min(10,nbar||2))], rU=rbar*dc[1], rL=rbar*dc[0];
+  var t1=[],t2=[],tm=[],tr=[];
+  for(i=0;i<m;i++){
+    t1.push(mean[i]>ucl||mean[i]<lcl); t2.push(false);
+    tm.push(i>0&&mr[i]>mrU); tr.push(isFinite(rng[i])&&(rng[i]>rU||rng[i]<rL));
+  }
+  var run=0, side=0;
+  for(i=0;i<m;i++){
+    var sd=mean[i]>cl?1:(mean[i]<cl?-1:0);
+    if(sd!==0&&sd===side) run++; else run=(sd!==0)?1:0;
+    side=sd; if(run>=9) t2[i]=true;
+  }
+  var nOoc=0; for(i=0;i<m;i++) if(t1[i]||t2[i]||tm[i]||tr[i]) nOoc++;
+  return {m:m,names:names,idx:idx,mean:mean,rng:rng,size:size,hasSub:hasSub,mr:mr,mrbar:mrbar,mrU:mrU,ucl:ucl,cl:cl,lcl:lcl,limSrc:limSrc,
+    rbar:rbar,rU:rU,rL:rL,nbar:nbar,t1:t1,t2:t2,tm:tm,tr:tr,nOoc:nOoc};
+}
+function imrGeom(R,W){
+  var I=imrCalc(R), P=I.hasSub?3:2, m=I.m;
+  var ph=Math.round(Math.max(110,Math.min(150,W*0.17))), gap=32, top=40, bot=Math.min(86,36+(m>6?34:0));
+  var mg={l:62,r:Math.min(108,Math.max(74,W*0.13))};
+  var H=top+ph*P+gap*(P-1)+bot, pw=W-mg.l-mg.r;
+  var lo=Math.min.apply(null,I.mean.concat([I.lcl])), hi=Math.max.apply(null,I.mean.concat([I.ucl]));
+  var pad=(hi-lo)*0.14||Math.abs(hi)*0.05||1; lo-=pad; hi+=pad;
+  var mhi=Math.max(I.mrU,Math.max.apply(null,I.mr.filter(isFinite).concat([0])))*1.15||1;
+  var rhi=Math.max(I.rU||0,Math.max.apply(null,I.rng.filter(isFinite).concat([0])))*1.15||1;
+  var tops=[top,top+ph+gap,top+2*(ph+gap)];
+  return {I:I,P:P,H:H,m:mg,pw:pw,ph:ph,tops:tops,lo:lo,hi:hi,mhi:mhi,rhi:rhi,
+    X:function(i){return mg.l+(i+0.5)/m*pw;},
+    Y1:function(v){return tops[0]+ph-(v-lo)/(hi-lo)*ph;},
+    Y2:function(v){return tops[1]+ph-(v/mhi)*ph;},
+    Y3:function(v){return tops[2]+ph-(v/rhi)*ph;}};
+}
+function imrSvg(R,W){
+  var g=imrGeom(R,W), m=g.m, X=g.X, I=g.I, s='', i, n=I.m;
+  function hlOn(q){ return I.idx[q].some(function(j){return S.hl.indexOf(j)>=0;}); }
+  s+='<svg class="ch" id="ims" viewBox="0 0 '+W+' '+g.H+'" width="'+W+'" height="'+g.H+'" role="img" aria-label="I-MR 관리도. 이탈 '+I.nOoc+'점">';
+  s+='<text x="'+(W/2)+'" y="22" text-anchor="middle" font-size="17" font-weight="700" fill="var(--ink)">'+(I.hasSub?'I-MR-R 관리도':'I-MR 관리도')+'</text>';
+  function panel(pi,Y,lo,hi,ylab,lims,vals,flags,tests,lastPanel){
+    var top=g.tops[pi], yt=niceTicks(lo,hi,4);
+    yt.ticks.forEach(function(t){
+      if(Y(t)<top-1||Y(t)>top+g.ph+1) return;
+      s+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+Y(t)+'" y2="'+Y(t)+'" stroke="'+GRID+'"/>';
+      s+='<text x="'+(m.l-8)+'" y="'+(Y(t)+4)+'" text-anchor="end" font-size="11" fill="'+AX+'">'+fmtTick(t,yt.step)+'</text>';
+    });
+    s+='<rect x="'+m.l+'" y="'+top+'" width="'+g.pw+'" height="'+g.ph+'" fill="none" stroke="'+AX+'" stroke-opacity=".55"/>';
+    s+='<text transform="translate(14,'+(top+g.ph/2)+') rotate(-90)" text-anchor="middle" font-size="12" fill="'+AX+'">'+ylab+'</text>';
+    lims.forEach(function(L){
+      if(!isFinite(L.v)) return;
+      s+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+Y(L.v)+'" y2="'+Y(L.v)+'" stroke="'+L.c+'" stroke-width="1.6"/>';
+      s+='<text x="'+(W-m.r+8)+'" y="'+(Y(L.v)+4)+'" font-size="12" fill="var(--ink)">'+L.t+'='+fmt(L.v,4)+'</text>';
+    });
+    var st=Math.ceil(n/Math.max(1,Math.floor(g.pw/(n>8?24:50))));
+    for(var k=0;k<n;k+=st){
+      s+='<line x1="'+X(k)+'" x2="'+X(k)+'" y1="'+(top+g.ph)+'" y2="'+(top+g.ph+4)+'" stroke="'+AX+'"/>';
+      if(lastPanel){
+        if(n>6) s+='<text transform="translate('+X(k)+','+(top+g.ph+14)+') rotate(-38)" text-anchor="end" font-size="11" fill="'+AX+'">'+esc(I.names[k])+'</text>';
+        else s+='<text x="'+X(k)+'" y="'+(top+g.ph+18)+'" text-anchor="middle" font-size="11" fill="'+AX+'">'+esc(I.names[k])+'</text>';
+      } else s+='<text x="'+X(k)+'" y="'+(top+g.ph+16)+'" text-anchor="middle" font-size="10" fill="'+AX+'">'+(k+1)+'</text>';
+    }
+    var d='', first=true;
+    for(var j=0;j<n;j++){ if(!isFinite(vals[j])) continue; d+=(first?'M':'L')+X(j).toFixed(1)+' '+Y(vals[j]).toFixed(1); first=false; }
+    s+='<path d="'+d+'" fill="none" stroke="var(--s1)" stroke-width="1.8" stroke-linejoin="round"/>';
+    var r=n>60?2.8:(n>30?3.6:4.2);
+    for(var q=0;q<n;q++){
+      if(!isFinite(vals[q])) continue;
+      var on=hlOn(q), px=X(q), py=Y(vals[q]);
+      if(flags[q]){
+        var a=r+1.6;
+        s+='<rect x="'+(px-a)+'" y="'+(py-a)+'" width="'+(2*a)+'" height="'+(2*a)+'" fill="var(--crit)" stroke="'+(on?'var(--ink)':'var(--surface)')+'" stroke-width="'+(on?2:1)+'"/>';
+        var above=py<(top+g.ph/2);
+        s+='<text x="'+px+'" y="'+(above?py-a-3:py+a+9)+'" text-anchor="middle" font-size="9" fill="var(--crit)">'+tests[q]+'</text>';
+      } else {
+        s+='<circle cx="'+px+'" cy="'+py+'" r="'+(on?r+2:r)+'" fill="var(--s1)" stroke="'+(on?'var(--ink)':'var(--surface)')+'" stroke-width="'+(on?2:1.5)+'"/>';
+      }
+    }
+  }
+  var f1=[],x1=[],f2=[],x2=[],f3=[],x3=[];
+  for(i=0;i<n;i++){
+    f1.push(I.t1[i]||I.t2[i]); x1.push((I.t1[i]?'1':'')+(I.t1[i]&&I.t2[i]?',':'')+(I.t2[i]?'2':''));
+    f2.push(I.tm[i]); x2.push('1'); f3.push(I.tr[i]); x3.push('1');
+  }
+  var sub=I.hasSub;
+  panel(0,g.Y1,g.lo,g.hi,sub?'부분군 평균':'개별값 (X)',[{v:I.ucl,t:'UCL',c:'var(--crit)'},{v:I.cl,t:'X̄',c:'var(--ok)'},{v:I.lcl,t:'LCL',c:'var(--crit)'}],I.mean,f1,x1,false);
+  panel(1,g.Y2,0,g.mhi,sub?'부분군 평균의 MR':'이동범위 (MR)',[{v:I.mrU,t:'UCL',c:'var(--crit)'},{v:I.mrbar,t:'M̄R',c:'var(--ok)'},{v:0,t:'LCL',c:'var(--crit)'}],I.mr,f2,x2,!sub);
+  if(sub) panel(2,g.Y3,0,g.rhi,'표본 범위',[{v:I.rU,t:'UCL',c:'var(--crit)'},{v:I.rbar,t:'R̄',c:'var(--ok)'},{v:I.rL,t:'LCL',c:'var(--crit)'}],I.rng,f3,x3,true);
+  s+='<line id="ixh" y1="'+g.tops[0]+'" y2="'+(g.tops[g.P-1]+g.ph)+'" stroke="'+AX+'" stroke-width="1" stroke-dasharray="2 3" style="display:none"/>';
+  s+='</svg>';
+  return s;
+}
+function bindImr(R,W){
+  var svg=$('ims'); if(!svg) return;
+  var g=imrGeom(R,W), I=g.I, xh=$('ixh');
+  function nearest(px){ var i=Math.round((px-g.m.l)/g.pw*I.m-0.5); return Math.max(0,Math.min(I.m-1,i)); }
+  svg.addEventListener('pointermove',function(e){
+    var px=localX(svg,e);
+    if(px<g.m.l-6||px>g.m.l+g.pw+6){ hideTip(); xh.style.display='none'; return; }
+    var i=nearest(px);
+    xh.setAttribute('x1',g.X(i)); xh.setAttribute('x2',g.X(i)); xh.style.display='block';
+    svg.style.cursor='pointer';
+    var t='<b>'+esc(I.names[i])+'</b>'+(I.size[i]>1?' (n='+I.size[i]+')':'')+'<br>'+(I.hasSub?'부분군 평균 ':'X ')+fmt(I.mean[i],4)+(I.t1[i]?' · 한계 밖(테스트 1)':'')+(I.t2[i]?' · 9점 연속 한쪽(테스트 2)':'');
+    if(i>0) t+='<br>MR '+fmt(I.mr[i],4)+(I.tm[i]?' · MR 상한 초과':'');
+    if(isFinite(I.rng[i])) t+='<br>범위 R '+fmt(I.rng[i],4)+(I.tr[i]?' · R 한계 밖':'');
+    showTip(t,e.clientX,e.clientY);
+  });
+  svg.addEventListener('pointerleave',function(){ hideTip(); xh.style.display='none'; });
+  svg.addEventListener('click',function(e){ setHl(I.idx[nearest(localX(svg,e))].slice()); });
+}
+
+/* ---------- 차트 복사 (이미지로 클립보드에 복사) ---------- */
+var LIGHTTOK={ink:'#1c2430',ink2:'#4a5565',line:'#e2e6ec',surface:'#ffffff',soft:'#f1f3f6',s1:'#1f6fd1',s2:'#e8651f',s3:'#0e9a82',crit:'#c0292b',ok:'#16743a',warn:'#8a5a00'};
+function legendItems(id){
+  var R=S.res, a=[];
+  if(id==='c1'){
+    a.push({k:'box',c:'var(--s1)',t:'히스토그램'});
+    if(R.sd>0) a.push({k:'line',c:'var(--s2)',t:'정규곡선 (전체)'});
+    if(R.sw>0) a.push({k:'line',c:'var(--s3)',d:'6 4',t:'정규곡선 (군내)'});
+    if(isFinite(R.L)||isFinite(R.U)) a.push({k:'line',c:'var(--crit)',d:'5 3',t:'규격 한계'});
+  } else if(id==='c2'){
+    a.push({k:'dot',c:'var(--s1)',t:'X-bar'},{k:'line',c:'var(--ink2)',d:'6 4',t:'UCL · LCL'},{k:'line',c:'var(--ink2)',t:'CL'});
+    if(R.ooc) a.push({k:'dia',c:'var(--crit)',t:'관리 한계 이탈'});
+  }
+  return a;
+}
+function buildExport(id){
+  var map={c1:['hs','공정 능력 히스토그램'],c2:['cs','X-bar 관리도'],c3:['ims','']};
+  var svg=$(map[id][0]); if(!svg) return null;
+  var w=+svg.getAttribute('width'), h=+svg.getAttribute('height'), title=trZ(map[id][1]), leg=legendItems(id).map(function(it){ var c={}; for(var k in it) c[k]=it[k]; c.t=trZ(it.t); return c; });
+  var top=(title?34:8), legH=leg.length?26:0, pad=12, W=w+pad*2, H=h+top+legH+pad;
+  var o='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" font-family="Noto Sans KR, PingFang SC, Microsoft YaHei, Malgun Gothic, Apple SD Gothic Neo, Segoe UI, sans-serif">';
+  o+='<rect width="'+W+'" height="'+H+'" fill="#ffffff"/>';
+  if(title) o+='<text x="'+(W/2)+'" y="24" text-anchor="middle" font-size="17" font-weight="700" fill="var(--ink)">'+title+'</text>';
+  if(leg.length){
+    var x=pad+4, y=top+8;
+    leg.forEach(function(it){
+      if(it.k==='box') o+='<rect x="'+x+'" y="'+(y-5)+'" width="16" height="10" rx="1.5" fill="'+it.c+'" fill-opacity=".78"/>';
+      else if(it.k==='dia') o+='<path d="M'+(x+8)+' '+(y-5)+'l5 5-5 5-5-5z" fill="'+it.c+'"/>';
+      else { o+='<line x1="'+x+'" y1="'+y+'" x2="'+(x+22)+'" y2="'+y+'" stroke="'+it.c+'" stroke-width="2.4"'+(it.d?' stroke-dasharray="'+it.d+'"':'')+'/>'; if(it.k==='dot') o+='<circle cx="'+(x+11)+'" cy="'+y+'" r="3.6" fill="'+it.c+'"/>'; }
+      o+='<text x="'+(x+28)+'" y="'+(y+4)+'" font-size="12.5" fill="var(--ink2)">'+it.t+'</text>';
+      x+=28+it.t.length*12.5*1.02+22;
+    });
+  }
+  o+='<g transform="translate('+pad+','+(top+legH)+')">'+svg.innerHTML+'</g></svg>';
+  o=o.replace(/var\(--([a-z0-9]+)\)/g,function(_,k){ return LIGHTTOK[k]||'#000'; });
+  return {svg:o,w:W,h:H};
+}
+function svgToPngBlob(ex){
+  return new Promise(function(res,rej){
+    var img=new Image(), url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ex.svg);
+    img.onload=function(){
+      try{
+        var sc=2, cv=document.createElement('canvas'); cv.width=ex.w*sc; cv.height=ex.h*sc;
+        var cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(img,0,0,cv.width,cv.height);
+        cv.toBlob(function(b){ if(b) res(b); else rej(new Error('png')); },'image/png');
+      }catch(e){ rej(e); }
+    };
+    img.onerror=function(){ rej(new Error('img')); };
+    img.src=url;
+  });
+}
+function cpNote(id,t,err){
+  var m=document.querySelector('[data-cpmsg="'+id+'"]'); if(!m) return;
+  m.textContent=t; m.className='cpmsg'+(err?' err':'');
+  clearTimeout(m._t); if(t) m._t=setTimeout(function(){ m.textContent=''; },4000);
+}
+function showImgDlg(blob){
+  var rd=new FileReader();
+  rd.onload=function(){ $('imgdlgt').hidden=true; $('imgdlgi').hidden=false; $('imgdlgi').src=rd.result; $('imgdlgp').textContent='이 환경에서는 자동 복사가 막혀 있습니다. 아래 이미지를 마우스 오른쪽 버튼(모바일은 길게 누르기)으로 눌러 "이미지 복사"를 고르세요.'; $('imgdlg').hidden=false; };
+  rd.readAsDataURL(blob);
+}
+function copyChart(id){
+  if(!S.res){ cpNote(id,'먼저 실행하세요.',true); return; }
+  var ex=buildExport(id); if(!ex){ cpNote(id,'차트가 없습니다.',true); return; }
+  var pr=svgToPngBlob(ex);
+  var done=false;
+  function fail(){ if(done) return; done=true; pr.then(function(b){ showImgDlg(b); cpNote(id,'',false); },function(){ cpNote(id,'이미지를 만들지 못했습니다.',true); }); }
+  try{
+    if(navigator.clipboard&&window.ClipboardItem){
+      navigator.clipboard.write([new ClipboardItem({'image/png':pr})]).then(function(){ done=true; cpNote(id,'복사했습니다. 붙여넣기(Ctrl+V) 하세요.',false); },fail);
+    } else fail();
+  }catch(e){ fail(); }
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-copychart]'); if(b){ copyChart(b.getAttribute('data-copychart')); return; }
+  if(e.target.id==='imgdlgx'||e.target.id==='imgdlg') $('imgdlg').hidden=true;
+  if(e.target.id==='cprevx') $('cprev').hidden=true;
+});
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!$('imgdlg').hidden) $('imgdlg').hidden=true; });
+
+/* ---------- 이벤트 ---------- */
+$('run').addEventListener('click',function(){ run(true); });
+$('sample').addEventListener('click',function(){ setGrid(SAMPLE_ROWS); run(true); });
+$('clear').addEventListener('click',function(){ clearLimErr(); setGrid([blankRow(),blankRow(),blankRow(),blankRow(),blankRow()]); $('msg').innerHTML=''; S.res=null; S.hl=[]; renderEmpty(); saveState(); focusCell(0,0); });
+$('addrow').addEventListener('click',function(){ G.push(blankRow()); renderGrid([G.length-1,0]); });
+var gb=$('gbody');
+gb.addEventListener('input',function(e){
+  var i=e.target; if(i.tagName!=='INPUT') return;
+  if(SEL){ SEL=null; paintSel(); }
+  var rr=+i.getAttribute('data-r'), cc=+i.getAttribute('data-c');
+  G[rr][cc]=i.value;
+  if(cc>=1&&cc<=3) recalcRow(rr);
+  later();
+});
+gb.addEventListener('focusin',function(e){ if(e.target.tagName==='INPUT') e.target.select(); });
+gb.addEventListener('keydown',function(e){
+  var i=e.target; if(i.tagName!=='INPUT') return;
+  var r=+i.getAttribute('data-r'), c=+i.getAttribute('data-c');
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){ e.preventDefault(); clearTimeout(it); run(true); return; }
+  if(e.key==='Enter'){
+    e.preventDefault();
+    if(r===G.length-1){ G.push(blankRow()); renderGrid([r+1,c]); } else focusCell(r+1,c);
+  } else if(e.key==='ArrowDown'&&r<G.length-1){ e.preventDefault(); focusCell(r+1,c); }
+  else if(e.key==='ArrowUp'&&r>0){ e.preventDefault(); focusCell(r-1,c); }
+});
+var gw=$('gridwrap');
+/* ----- 드래그로 여러 칸 선택 ----- */
+function hit(el){
+  if(!el||!el.closest) return null;
+  var td=el.closest('td[data-c]'); if(td) return {r:+td.getAttribute('data-r'),c:+td.getAttribute('data-c')};
+  td=el.closest('td.rn'); if(td) return {r:+td.getAttribute('data-r'),c:-1};
+  var th=el.closest('th'); if(th&&th.closest('#grid')){
+    if(th.classList.contains('corner')) return {r:-1,c:-1};
+    if(th.hasAttribute('data-c')) return {r:-1,c:+th.getAttribute('data-c')};
+  }
+  return null;
+}
+function selNorm(){
+  if(!SEL) return null;
+  var A=SEL.a, B=SEL.b, n=G.length;
+  var r0=Math.min(A.r,B.r), r1=Math.max(A.r,B.r), c0=Math.min(A.c,B.c), c1=Math.max(A.c,B.c);
+  if(A.c<0||B.c<0){ c0=0; c1=NC-1; }
+  if(A.r<0||B.r<0){ r0=0; r1=n-1; }
+  r1=Math.min(r1,n-1); c1=Math.min(c1,NC-1);
+  if(r0>r1||c0>c1) return null;
+  return {r0:r0,r1:r1,c0:c0,c1:c1};
+}
+function paintSel(){
+  var box=$('selbox'), st=$('gstat'), q=selNorm();
+  if(!q){ box.hidden=true; st.innerHTML=''; return; }
+  var tbl=$('grid');
+  var a=tbl.querySelector('td[data-r="'+q.r0+'"][data-c="'+q.c0+'"]'), b=tbl.querySelector('td[data-r="'+q.r1+'"][data-c="'+q.c1+'"]');
+  if(!a||!b){ box.hidden=true; st.innerHTML=''; return; }
+  var tr=tbl.getBoundingClientRect(), ar=a.getBoundingClientRect(), br=b.getBoundingClientRect();
+  box.style.left=(ar.left-tr.left)+'px'; box.style.top=(ar.top-tr.top)+'px';
+  box.style.width=(br.right-ar.left)+'px'; box.style.height=(br.bottom-ar.top)+'px';
+  box.hidden=false;
+  var rows=q.r1-q.r0+1, cols=q.c1-q.c0+1;
+  st.innerHTML='<span><b>'+rows+'행 × '+cols+'열</b> 선택 ('+(rows*cols)+'칸)</span>'+
+    '<button type="button" data-copysel>복사</button><button type="button" data-clearsel>선택한 칸 지우기</button>'+
+    '<span class="gm" id="gmsg"></span><span class="m">Ctrl+C 복사 · Delete 지우기 · Esc 해제</span>';
+}
+function setSel(a,b){ SEL={a:a,b:b}; paintSel(); try{ gw.focus({preventScroll:true}); }catch(e){} }
+function selText(){
+  var q=selNorm(); if(!q) return '';
+  var out=[]; for(var r=q.r0;r<=q.r1;r++) out.push(G[r].slice(q.c0,q.c1+1).join('\t'));
+  return out.join('\n');
+}
+function gmsg(t){ var m=$('gmsg'); if(m) m.textContent=t; }
+function fillSel(v){
+  var q=selNorm(); if(!q) return;
+  for(var r=q.r0;r<=q.r1;r++) for(var c=q.c0;c<=q.c1;c++){
+    G[r][c]=v;
+    var el=gb.querySelector('input[data-r="'+r+'"][data-c="'+c+'"]'); if(el) el.value=v;
+  }
+  for(var r2=q.r0;r2<=q.r1;r2++) recalcRow(r2);
+  later();
+}
+function doCopy(text,cb){
+  /* 1) 클릭 직후 동기적으로: 임시 입력칸을 선택하고 copy 이벤트에서 우리 텍스트를 직접 넣는다 (iframe·샌드박스에서도 가장 잘 됨) */
+  var ok=false;
+  function onCopy(e){
+    try{ e.clipboardData.setData('text/plain',text); e.preventDefault(); e.stopImmediatePropagation(); ok=true; }catch(_){}
+  }
+  var ta=document.createElement('textarea'); ta.value=text; ta.setAttribute('readonly','');
+  ta.style.cssText='position:fixed;opacity:0;left:-9999px;top:0';
+  document.body.appendChild(ta);
+  var prev=document.activeElement;
+  window.__fc=true; document.addEventListener('copy',onCopy,true);
+  try{ ta.focus(); ta.select(); ta.setSelectionRange(0,text.length); var r=document.execCommand('copy'); ok=ok||r; }catch(_){}
+  document.removeEventListener('copy',onCopy,true); window.__fc=false;
+  document.body.removeChild(ta);
+  try{ if(prev&&prev.focus) prev.focus({preventScroll:true}); }catch(_){}
+  if(ok){ cb(true); return; }
+  /* 2) 비동기 클립보드 API */
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    var fin=false, tm=setTimeout(function(){ if(!fin){ fin=true; cb(false); } },1500);
+    navigator.clipboard.writeText(text).then(function(){ if(!fin){ fin=true; clearTimeout(tm); cb(true); } },function(){ if(!fin){ fin=true; clearTimeout(tm); cb(false); } });
+  } else cb(false);
+}
+var cpT=null;
+function showPrev(text){
+  $('cprevt').value=text; $('cprev').hidden=false;
+  clearTimeout(cpT); cpT=setTimeout(function(){ $('cprev').hidden=true; },20000);
+}
+function showTextDlg(text){
+  $('imgdlgi').hidden=true;
+  var t=$('imgdlgt'); t.hidden=false; t.value=text;
+  $('imgdlgp').textContent='이 환경에서는 자동 복사가 막혀 있습니다. 아래 내용이 모두 선택되어 있으니 Ctrl+C(맥은 ⌘C)를 누르세요.';
+  $('imgdlg').hidden=false; t.focus(); t.select();
+}
+var DR=null, ANCH=null;
+function endDrag(){ DR=null; gw.classList.remove('dragging'); }
+gw.addEventListener('mousedown',function(e){
+  if(e.button!==0) return;
+  var h=hit(e.target); if(!h) return;
+  var isCell=h.r>=0&&h.c>=0;
+  if(e.shiftKey&&ANCH){ e.preventDefault(); setSel(ANCH,h); return; }
+  if(!isCell){ e.preventDefault(); ANCH=h; DR={a:h,moved:true}; gw.classList.add('dragging'); setSel(h,h); return; }
+  ANCH=h; DR={a:h,moved:false}; SEL=null; paintSel();
+});
+document.addEventListener('mousemove',function(e){
+  if(!DR) return;
+  if(!(e.buttons&1)){ endDrag(); return; }
+  var wr=gw.getBoundingClientRect();
+  if(e.clientY<wr.top+36) gw.scrollTop-=14; else if(e.clientY>wr.bottom-24) gw.scrollTop+=14;
+  var h=hit(document.elementFromPoint(e.clientX,e.clientY)); if(!h) return;
+  var aCell=DR.a.r>=0&&DR.a.c>=0;
+  if(aCell&&(h.r<0||h.c<0)) return;
+  var same=(h.r===DR.a.r&&h.c===DR.a.c);
+  if(!DR.moved&&same) return;
+  if(!DR.moved){
+    DR.moved=true; gw.classList.add('dragging');
+    var ae=document.activeElement; if(ae&&ae.blur) ae.blur();
+    var sl=window.getSelection&&window.getSelection(); if(sl) sl.removeAllRanges();
+    try{ gw.focus({preventScroll:true}); }catch(err){}
+  }
+  e.preventDefault();
+  if(same&&aCell){ SEL=null; paintSel(); } else { SEL={a:DR.a,b:h}; paintSel(); }
+});
+document.addEventListener('mouseup',endDrag);
+document.addEventListener('mousedown',function(e){ if(SEL&&!e.target.closest('#gridarea')){ SEL=null; paintSel(); } });
+document.addEventListener('focusin',function(e){ if(SEL&&!e.target.closest('#gridarea')){ SEL=null; paintSel(); } });
+document.addEventListener('copy',function(e){
+  if(window.__fc) return;
+  if(!SEL||!selNorm()) return;
+  var t=selText(); e.clipboardData.setData('text/plain',t); e.preventDefault();
+  var q=selNorm(); gmsg('복사했습니다 ('+((q.r1-q.r0+1)*(q.c1-q.c0+1))+'칸)');
+});
+document.addEventListener('cut',function(e){
+  if(window.__fc) return;
+  if(!SEL||!selNorm()) return;
+  e.clipboardData.setData('text/plain',selText()); e.preventDefault(); fillSel('');
+});
+gw.addEventListener('keydown',function(e){
+  if(e.target!==gw) return;
+  var mod=e.ctrlKey||e.metaKey;
+  if(mod&&e.key==='Enter'){ e.preventDefault(); clearTimeout(it); run(true); return; }
+  if(mod&&(e.key==='a'||e.key==='A')){ e.preventDefault(); setSel({r:-1,c:-1},{r:-1,c:-1}); return; }
+  var q=selNorm(); if(!q) return;
+  if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); fillSel(''); }
+  else if(e.key==='Escape'){ SEL=null; paintSel(); }
+  else if(e.key==='Enter'){ e.preventDefault(); SEL=null; paintSel(); focusCell(q.r0,q.c0); }
+  else if(e.key==='ArrowDown'){ e.preventDefault(); SEL=null; paintSel(); focusCell(Math.min(q.r1+1,G.length-1),q.c0); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); SEL=null; paintSel(); focusCell(Math.max(q.r0-1,0),q.c0); }
+  else if(e.key==='ArrowRight'){ e.preventDefault(); SEL=null; paintSel(); focusCell(q.r0,Math.min(q.c1+1,NC-1)); }
+  else if(e.key==='ArrowLeft'){ e.preventDefault(); SEL=null; paintSel(); focusCell(q.r0,Math.max(q.c0-1,0)); }
+});
+/* ----- 붙여넣기 (선택한 칸 또는 커서가 있는 칸부터) ----- */
+gw.addEventListener('paste',function(e){
+  var inp=e.target.closest&&e.target.closest('#gbody input'), r0, c0, fromSel=false;
+  if(inp){ r0=+inp.getAttribute('data-r'); c0=+inp.getAttribute('data-c'); }
+  else if(selNorm()){ var q=selNorm(); r0=q.r0; c0=q.c0; fromSel=true; }
+  else return;
+  var t=(e.clipboardData||window.clipboardData).getData('text').replace(/\r/g,'').replace(/\n+$/,'');
+  if(!/[\t\n]/.test(t)){
+    if(fromSel){ e.preventDefault(); fillSel(t.trim()); }
+    return;
+  }
+  e.preventDefault();
+  var lines=t.split('\n'), useTab=lines.some(function(l){return l.indexOf('\t')>=0;});
+  var M=lines.map(function(l){ return (useTab?l.split('\t'):l.trim().split(/\s+/)).map(function(c){return c.trim();}); });
+  var colMap=null;
+  if(M.length>1 && M[0].every(function(c){return isNaN(toNum(c));}) && /lot|품번|품명|측정|lsl|usl|ucl|값|x-?bar|v1|v2|v3/i.test(M[0].join(' '))){
+    var hd=M.shift(), cm=[], hits=0;
+    hd.forEach(function(h,j){
+      var nm=normName(h), g=-1;
+      for(var k=0;k<NAMES.length;k++){ if(NAMES[k][1].test(nm)){ g=GCOLS.indexOf(NAMES[k][0]); break; } }
+      cm.push(g); if(g>=0) hits++;
+    });
+    if(hits>=2) colMap=cm;
+  }
+  var q3=fromSel?selNorm():null;
+  var all=fromSel&&q3&&q3.r0===0&&q3.c0===0&&q3.c1===NC-1&&q3.r1===G.length-1;
+  if((!fromSel&&r0===0&&c0===0)||all||colMap&&r0===0) G=[];
+  M.forEach(function(row,i){
+    var rr=r0+i; while(G.length<=rr) G.push(blankRow());
+    row.forEach(function(v,j){
+      if(colMap){ if(colMap[j]>=0) G[rr][colMap[j]]=v; }
+      else if(c0+j<NC) G[rr][c0+j]=v;
+    });
+  });
+  if(!G.length) G=[blankRow()];
+  renderGrid(); later();
+});
+var it; function later(){ clearTimeout(it); it=setTimeout(function(){ run(false); },450); }
+$('view').addEventListener('change',function(){ run(false); });
+var LIMCOL={lsl:7,usl:8};
+function allToTable(){
+  var tm=$('tm-all'), ids=['lsl','usl'], done=[], rows=0;
+  G.forEach(function(r){ if(String(r[CVAL]).trim()!=='') rows++; });
+  if(!rows){ tm.style.color='var(--bad,#c0392b)'; tm.textContent='측정값이 있는 행이 없습니다.'; return; }
+  ids.forEach(function(id){
+    var raw=$(id).value.trim(), c=LIMCOL[id];
+    if(raw===''||!isFinite(toNum(raw))) return;
+    G.forEach(function(r,i){
+      if(String(r[CVAL]).trim()==='') return;
+      r[c]=raw;
+      var el=$('gbody').querySelector('input[data-r="'+i+'"][data-c="'+c+'"]'); if(el) el.value=raw;
+    });
+    done.push(id.toUpperCase());
+  });
+  if(!done.length){ tm.style.color='var(--bad,#c0392b)'; tm.textContent='입력한 값이 없습니다.'; return; }
+  tm.style.color=''; tm.textContent='표 '+rows+'행에 입력했습니다: '+done.join(', ');
+  clearTimeout(it); run(false);
+}
+$('allToTbl').addEventListener('click',allToTable);
+['lsl','usl','target','sw','bw'].forEach(function(id){
+  $(id).addEventListener('input',later);
+  $(id).addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); clearTimeout(it); run(false); } });
+});
+document.addEventListener('click',function(e){
+  var g=e.target.closest('[data-go]'); if(g){ go(g.getAttribute('data-go')); return; }
+  if(e.target.closest('[data-clr]')){ setHl([]); return; }
+  if(e.target.closest('[data-copysel]')){
+    doCopy(selText(),function(ok){ gmsg(ok?'복사했습니다. 엑셀에 붙여넣을 수 있습니다.':''); if(ok) showPrev(selText()); else showTextDlg(selText()); try{ gw.focus({preventScroll:true}); }catch(err){} });
+    return;
+  }
+  if(e.target.closest('[data-clearsel]')){ fillSel(''); return; }
+  var dl=e.target.closest('[data-del]');
+  if(dl){ G.splice(+dl.getAttribute('data-del'),1); if(!G.length) G=[blankRow()]; renderGrid(); later(); return; }
+  var tr=e.target.closest('#dt tr[data-i]'); if(tr) setHl([+tr.getAttribute('data-i')]);
+});
+window.addEventListener('hashchange',function(){ showView(location.hash.slice(1)); });
+var rt; window.addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(function(){ redraw(); paintSel(); },120); });
+/* ----- 화면 배경: 흰색 / 검은색 ----- */
+function applyTheme(t,save){
+  document.documentElement.setAttribute('data-theme',t);
+  document.querySelectorAll('[data-theme-set]').forEach(function(b){ b.setAttribute('aria-pressed',b.getAttribute('data-theme-set')===t?'true':'false'); });
+  if(save){ try{ localStorage.setItem('spc-theme',t); }catch(e){} }
+  try{ redraw(); paintSel(); }catch(e){}
+}
+(function(){
+  var t=null; try{ t=localStorage.getItem('spc-theme'); }catch(e){}
+  if(t!=='light'&&t!=='dark') t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+  document.documentElement.setAttribute('data-theme',t);
+  document.querySelectorAll('[data-theme-set]').forEach(function(b){ b.setAttribute('aria-pressed',b.getAttribute('data-theme-set')===t?'true':'false'); });
+  document.addEventListener('click',function(e){ var b=e.target.closest('[data-theme-set]'); if(b) applyTheme(b.getAttribute('data-theme-set'),true); });
+})();
+/* ---------- 다국어 (한국어 / 中文) : 화면에 나온 한국어 글자를 중국어로 바꿔 보여 준다 ---------- */
+var LANG='ko', ORIG=(typeof WeakMap!=='undefined')?new WeakMap():null, ZOBS=null;
+var ZE={
+ '공정능력 계산기':'过程能力计算器','공정능력 · 관리도 계산기':'过程能力 · 控制图计算器',
+ '데이터 입력':'数据输入','요약':'汇总','공정능력 지수':'过程能力指数','히스토그램':'直方图','X-bar 관리도':'X-bar 控制图','I-MR 관리도':'I-MR 控制图','I-MR-R 관리도':'I-MR-R 控制图','데이터 표':'数据表',
+ '화면 메뉴':'页面菜单','현재 데이터':'当前数据','입력 오류':'输入错误','없음':'无','화면 배경':'页面背景','언어':'语言','☀ 흰색':'☀ 白色','☾ 검은색':'☾ 黑色','한국어':'한국어',
+ '버전 32 · UCL/CL/LCL 입력 제거':'版本 32 · 移除 UCL/CL/LCL 输入','데이터 입력으로 이동':'前往数据输入',
+ '표시할 결과가 없습니다. 데이터를 붙여넣고 실행을 누르세요.':'没有可显示的结果。请粘贴数据后点击“运行”。',
+ 'Lot별 측정값과 규격·관리 한계를 붙여넣고 실행을 누르면 요약, 공정능력 지수, 히스토그램, X-bar 관리도, 데이터 표를 왼쪽 메뉴에서 골라 볼 수 있습니다.':'粘贴各批次(Lot)的测量值以及规格·控制限后点击“运行”，即可在左侧菜单中查看汇总、过程能力指数、直方图、X-bar 控制图和数据表。',
+ '측정값':'测量值','전체 선택':'全选','삭제':'删除','V1~V3 값을 넣으면 평균으로 자동 계산됩니다':'输入 V1~V3 的值后自动按平均值计算','V1~V3의 평균 (자동 계산)':'V1~V3 的平均值（自动计算）',
+ '실행':'运行','행 추가':'添加行','예시 데이터':'示例数据','표 비우기':'清空表格','초기화':'重置','표의 내용만 비웁니다':'仅清空表格内容','표, 한계값, 옵션과 저장된 데이터를 모두 지웁니다':'清除表格、限值、选项以及已保存的数据','한 번 더 누르면 모두 지웁니다':'再点一次将全部清除',
+ 'Enter는 아래 칸으로 이동, Ctrl+Enter는 실행입니다. LSL, USL은 첫 행 값만 쓰므로 모든 행에 채울 필요가 없습니다.':'Enter 移到下一行单元格，Ctrl+Enter 运行。LSL、USL 只使用第一行的值，无需填满所有行。',
+ '엑셀에서 표를 복사한 뒤 맨 위 Lot 칸을 클릭하고 Ctrl+V 하세요. 제목 줄이 있어도 자동으로 건너뜁니다. 칸에 직접 입력해도 됩니다. 품번·품명은 Lot 옆 열에 입력합니다. V1·V2·V3 열에 값을 넣으면 측정값은 그 평균으로 자동 계산됩니다(자동 계산된 칸은 직접 고칠 수 없습니다). LSL·USL은 표에 직접 입력한 값이 우선하고, 표의 해당 열이 비어 있으면 아래 규격·관리한계 칸의 값이 계산에 쓰입니다. 마우스로 드래그하면 여러 칸이 선택되고, Ctrl+C로 복사하거나 Delete로 지울 수 있습니다. 행 번호나 열 이름을 누르면 행 전체·열 전체가 선택됩니다.':'从 Excel 复制表格后，点击最上方的 Lot 单元格并按 Ctrl+V 粘贴。带标题行也会自动识别。也可以直接在单元格中输入。品号·品名请填在 Lot 旁边的列。在 V1·V2·V3 列输入值后，测量值会自动按其平均值计算（自动计算的单元格不能手动修改）。LSL·USL 以表中直接输入的值为准；若表中对应列为空，则使用下方规格·控制限输入框中的值进行计算。UCL·CL·LCL 请在下方输入框中输入。用鼠标拖动可选中多个单元格，按 Ctrl+C 复制，按 Delete 清除。点击行号或列名可选中整行或整列。',
+ '규격·관리 한계와 옵션':'规格·控制限与选项','규격 한계 직접 입력':'手动输入规格·控制限',
+ 'LSL·USL은 표의 해당 열이 비어 있을 때만 이 칸의 값이 쓰이고, 표에 값이 있으면 표 값이 우선합니다. [표에 모두 입력]을 누르면 LSL·USL이 표의 해당 열에 한 번에 채워집니다. 관리도의 UCL·CL·LCL은 입력하지 않고 데이터로 자동 계산됩니다.':'LSL·USL 仅当表中对应列为空时才使用此处的值，表中有值时以表中的值为准。点击 [全部填入表格] 会把 LSL·USL 一次性填入表中对应列。控制图的 UCL·CL·LCL 无需输入，由数据自动计算。',
+ '관리 하한 (LCL)':'控制下限 (LCL)','관리 상한 (UCL)':'控制上限 (UCL)','규격 하한 (LSL)':'规格下限 (LSL)','규격 상한 (USL)':'规格上限 (USL)','CL (중심선) · 자동':'CL (中心线) · 自动','UCL과 LCL을 입력하면 (UCL+LCL)/2로 자동 계산됩니다':'输入 UCL 和 LCL 后按 (UCL+LCL)/2 自动计算','표에 모두 입력':'全部填入表格',
+ '목표값 (선택, Cpm 계산용)':'目标值 (可选，用于计算 Cpm)','예: -1.30':'例如：-1.30','군내 표준편차 직접 입력 (선택)':'直接输入组内标准差 (可选)','비우면 이동범위로 계산':'留空则按移动极差计算','히스토그램 구간 폭 (선택)':'直方图组距 (可选)','비우면 자동':'留空则自动','히스토그램 보기 범위':'直方图显示范围','규격 전체 (Minitab 방식)':'规格全范围 (Minitab 方式)','데이터 확대':'放大数据',
+ '측정값이 있는 행이 없습니다.':'没有含测量值的行。','입력한 값이 없습니다.':'没有输入任何值。',
+ '입력 내용은 이 브라우저에 자동 저장됩니다':'输入内容会自动保存在此浏览器中','이전에 입력한 데이터를 불러왔습니다':'已载入之前输入的数据','초기화했습니다 (빈 상태로 저장됨)':'已重置（以空白状态保存）','이 환경에서는 저장이 막혀 있어 새로고침하면 입력이 사라집니다':'当前环境无法保存，刷新后输入内容将丢失',
+ '복사':'复制','선택한 칸 지우기':'清除所选单元格','Ctrl+C 복사 · Delete 지우기 · Esc 해제':'Ctrl+C 复制 · Delete 清除 · Esc 取消选择','복사했습니다. 엑셀에 붙여넣을 수 있습니다.':'已复制，可粘贴到 Excel。',
+ '데이터 표. 드래그하면 여러 칸이 선택되고 Ctrl+C로 복사할 수 있습니다.':'数据表。拖动可选中多个单元格，按 Ctrl+C 复制。',
+ '데이터가 비어 있습니다. 엑셀에서 표를 복사해 붙여넣거나 [예시 데이터]를 눌러 보세요.':'数据为空。请从 Excel 复制表格后粘贴，或点击 [示例数据]。',
+ '제목 줄만 있고 데이터 행이 없습니다.':'只有标题行，没有数据行。',
+ 'Lot 열이 없어서 첫 열을 측정값으로 보고 순번을 Lot 이름으로 썼습니다.':'没有 Lot 列，因此将第一列视为测量值，并用序号作为 Lot 名称。',
+ '측정값 열의 제목을 찾지 못해 2번째 열을 측정값으로 보았습니다.':'未找到“测量值”列标题，已将第2列视为测量值。',
+ 'LSL·USL이 없어 공정능력 지수는 계산하지 못했습니다. 관리도만 표시합니다.':'没有 LSL·USL，无法计算过程能力指数，仅显示控制图。',
+ 'LSL 또는 USL 한쪽만 있어 한쪽 지수(PPL 또는 PPU, CPL 또는 CPU)만 계산했습니다.':'只有 LSL 或 USL 其中一个，因此只计算了单侧指数（PPL 或 PPU，CPL 或 CPU）。',
+ '모든 측정값이 같거나 이동범위가 0이라 표준편차가 0입니다. 지수는 계산할 수 없습니다.':'所有测量值相同或移动极差为 0，标准差为 0，无法计算指数。',
+ 'UCL·CL·LCL 중 비어 있는 값은 평균 ± 3 × (이동범위 평균 ÷ 1.128)로 계산했습니다.':'UCL·CL·LCL 中为空的值按 均值 ± 3 × (移动极差均值 ÷ 1.128) 计算。',
+ '판정':'判定','공정능력을 판정할 수 없습니다':'无法判定过程能力','규격(LSL·USL)과 표준편차가 있어야 판정합니다. 관리도는 아래에서 볼 수 있습니다.':'需要规格(LSL·USL)和标准差才能判定。控制图可在下方查看。',
+ '매우 우수':'非常优秀','양호':'良好','보통, 개선 필요':'一般，需改进','부족':'不足',
+ '전체 산포 기준, 규격에 가까운 쪽 여유':'基于整体波动，靠近规格一侧的余量','군내 산포 기준, 규격에 가까운 쪽 여유':'基于组内波动，靠近规格一侧的余量','전체 산포 기준, 규격 폭 대비':'基于整体波动，相对规格宽度','군내 산포 기준, 규격 폭 대비':'基于组内波动，相对规格宽度',
+ '전체 공정 능력':'整体过程能力','잠재적(군내) 공정 능력':'潜在(组内)过程能力','공정 데이터':'过程数据','PPM (100만 개당 규격 밖 개수)':'PPM (每百万件超出规格的数量)',
+ '관측':'观测','기대 (전체)':'预期 (整体)','기대 (군내)':'预期 (组内)','PPM < 규격 하한':'PPM < 规格下限','PPM > 규격 상한':'PPM > 规格上限','PPM 총계':'PPM 合计',
+ '관측은 실제 측정값 중 규격 밖 비율, 기대는 정규분포를 가정한 예측입니다.':'“观测”是实际测量值中超出规格的比例，“预期”是假设正态分布的预测值。',
+ '참고 사항':'备注','요약 전체 복사':'复制全部汇总','전체 공정 능력 · 잠재적(군내) 공정 능력 · 공정 데이터 · PPM 4개 표를 한 번에 복사합니다':'一次性复制 整体过程能力 · 潜在(组内)过程能力 · 过程数据 · PPM 共4个表',
+ '표본 N':'样本 N','표본 평균':'样本均值','표준편차 (전체)':'标准差 (整体)','표준편차 (군내)':'标准差 (组内)','목표값':'目标值','직접 입력':'手动输入',
+ '이동범위 평균 ÷ 1.128':'移动极差均值 ÷ 1.128','합동 표준편차(V1~V3) ÷ c4':'合并标准差(V1~V3) ÷ c4',
+ '전체 공정 능력 (Pp 계열)':'整体过程能力 (Pp 系列)','잠재적(군내) 공정 능력 (Cp 계열)':'潜在(组内)过程能力 (Cp 系列)','지수':'指数','값':'值','뜻과 공식':'含义与公式',
+ 'PPL, PPU 중 작은 값':'PPL、PPU 中较小者',
+ '공정 산포가 규격 폭에 얼마나 들어가는지 봅니다. 평균 치우침은 반영하지 않습니다.':'衡量过程波动占规格宽度的多少，不考虑均值偏移。',
+ '평균에서 규격 하한까지 거리가 3σ의 몇 배인지 봅니다.':'看均值到规格下限的距离是 3σ 的多少倍。','평균에서 규격 상한까지 거리가 3σ의 몇 배인지 봅니다.':'看均值到规格上限的距离是 3σ 的多少倍。',
+ 'PPL과 PPU 중 작은 값입니다. 규격에 더 가까운 쪽 기준으로 치우침까지 반영합니다.':'PPL 与 PPU 中较小者，以更靠近规格的一侧为准，同时反映均值偏移。',
+ '목표값에서 벗어난 정도까지 벌점으로 반영합니다. 목표값이 있어야 계산합니다.':'将偏离目标值的程度作为惩罚计入，需要有目标值才能计算。',
+ '공정 능력 히스토그램':'过程能力直方图','선택 해제':'取消选择','차트 복사':'复制图表',
+ '정규곡선 (전체)':'正态曲线 (整体)','정규곡선 (군내)':'正态曲线 (组内)','규격 한계':'规格限','밀도':'密度',
+ '막대나 곡선 위에 마우스를 올리면 값이 보입니다. 막대를 클릭하면 해당 측정값이 선택되고, 아래 버튼으로 데이터 표에서 볼 수 있습니다.':'将鼠标移到柱子或曲线上可查看数值。点击柱子可选中对应的测量值，并可通过下方按钮在数据表中查看。',
+ '점을 클릭하면 해당 Lot이 선택되고, 아래 버튼으로 데이터 표에서 볼 수 있습니다. 한계선과 같은 값은 이탈로 보지 않습니다.':'点击数据点可选中对应的 Lot，并可通过下方按钮在数据表中查看。与控制限相等的值不算超限。',
+ '관리 한계 이탈':'超出控制限','데이터 표에서 보기':'在数据表中查看',
+ '부분군 평균':'子组均值','개별값 (X)':'单值 (X)','부분군 평균의 MR':'子组均值的 MR','이동범위 (MR)':'移动极差 (MR)','표본 범위':'样本极差',
+ 'Lot마다 측정값이 1개라서 개별값·이동범위 2개 패널만 그렸습니다. 데이터 표의 V1·V2·V3 열에 값을 2개 이상 넣으면 표본 범위(R) 패널이 추가됩니다.':'每个 Lot 只有 1 个测量值，因此只绘制了单值和移动极差 2 个图。在数据表的 V1·V2·V3 列输入 2 个以上的值，就会增加样本极差(R)图。',
+ '관리 판정':'控制判定','품번':'品号','품명':'品名','▲ UCL 초과':'▲ 超出 UCL','▼ LCL 미만':'▼ 低于 LCL','✓ 정상':'✓ 正常','✓ 관리 한계 안':'✓ 在控制限内',
+ '줄을 클릭하면 히스토그램과 관리도에서 해당 값이 강조됩니다.':'点击某一行，可在直方图和控制图中高亮对应的值。',
+ '먼저 실행하세요.':'请先运行。','차트가 없습니다.':'没有图表。','이미지를 만들지 못했습니다.':'无法生成图像。',
+ '복사했습니다. 엑셀에 붙여넣기(Ctrl+V) 하세요.':'已复制。请粘贴到 Excel (Ctrl+V)。','복사했습니다. 붙여넣기(Ctrl+V) 하세요.':'已复制。请粘贴 (Ctrl+V)。',
+ '4개 항목(전체 공정 능력 · 군내 공정 능력 · 공정 데이터 · PPM)을 모두 복사했습니다. 엑셀에 붙여넣기(Ctrl+V) 하세요.':'已复制全部4项（整体过程能力 · 组内过程能力 · 过程数据 · PPM）。请粘贴到 Excel (Ctrl+V)。',
+ '방금 복사한 내용':'刚刚复制的内容','닫기':'关闭','차트 이미지':'图表图像',
+ '이 내용이 붙여넣기로 나와야 합니다. 다르게 붙여넣어지면 위 상자를 눌러 Ctrl+A → Ctrl+C로 직접 복사하세요.':'粘贴出来的应是这些内容。如果粘贴结果不同，请点击上方文本框，按 Ctrl+A → Ctrl+C 手动复制。',
+ '이 환경에서는 자동 복사가 막혀 있습니다. 아래 내용이 모두 선택되어 있으니 Ctrl+C(맥은 ⌘C)를 누르세요.':'当前环境无法自动复制。下方内容已全部选中，请按 Ctrl+C（Mac 按 ⌘C）。',
+ '이 환경에서는 자동 복사가 막혀 있습니다. 아래 이미지를 마우스 오른쪽 버튼(모바일은 길게 누르기)으로 눌러 "이미지 복사"를 고르세요.':'当前环境无法自动复制。请在下方图片上点击鼠标右键（手机请长按），选择“复制图片”。'
+};
+var ZR=[
+ [/^(\d+)행 × (\d+)열$/,'$1行 × $2列'],
+ [/^선택 \((\d+)칸\)$/,'已选择 ($1 格)'],
+ [/^복사했습니다 \((\d+)칸\)$/,'已复制 ($1 格)'],
+ [/^표 (\d+)행에 입력했습니다: (.+)$/,'已填入表格 $1 行：$2'],
+ [/^이탈 (\d+)$/,'超限 $1'],
+ [/^품번 (\d+)행$/,'品号 第$1行'],[/^품명 (\d+)행$/,'品名 第$1行'],
+ [/^(.+) (\d+)행$/,'$1 第$2行'],
+ [/^(\d+)행 삭제$/,'删除第$1行'],
+ [/^(매우 우수|양호|보통, 개선 필요|부족) \(Ppk (.+)\)$/,function(m,a,b){return trZ(a)+' (Ppk '+b+')';}],
+ [/^(.+) 복사$/,function(m,a){return trZ(a)+' 复制';}],
+ [/^규격 (하한|상한) (.+)$/,function(m,a,b){return '规格'+(a==='하한'?'下限':'上限')+' '+b;}],
+ [/^측정값 (.+)$/,'测量值 $1'],
+ [/^구간 (.+) ~ (.+): (\d+)개 \((.+)%\)$/,'区间 $1 ~ $2：$3 个 ($4%)'],
+ [/^정규곡선\(전체\) 밀도 (.+)$/,'正态曲线(整体) 密度 $1'],[/^정규곡선\(군내\) 밀도 (.+)$/,'正态曲线(组内) 密度 $1'],
+ [/^선택: (.+?)(?: 외 (\d+)개)?$/,function(m,a,b){return '已选择：'+a+(b?' 等 '+b+' 个':'');}],
+ [/^공정 능력 히스토그램\. 평균 (.+), 표본 (\d+)개$/,'过程能力直方图。均值 $1，样本 $2 个'],
+ [/^X-bar 관리도\. UCL (.+), CL (.+), LCL (.+), 이탈 (\d+)개$/,'X-bar 控制图。UCL $1，CL $2，LCL $3，超限 $4 个'],
+ [/^I-MR 관리도\. 이탈 (\d+)점$/,'I-MR 控制图。超限 $1 个点'],
+ [/측정값이 숫자가 아닌 (\d+)개 행은 제외했습니다\./g,'已排除测量值不是数字的 $1 行。'],
+ [/(\S+) 값이 행마다 달라서 첫 값\((.+?)\)을 사용했습니다\./g,'$1 的值在各行不同，使用了第一个值 ($2)。'],
+ [/측정값이 2개 이상 있어야 표준편차를 계산할 수 있습니다\. 지금은 (\d+)개입니다\./g,'至少需要 2 个测量值才能计算标准差，目前只有 $1 个。'],
+ [/USL\((.+?)\)이 LSL\((.+?)\)보다 작거나 같습니다\. 규격 상한\(USL\)은 규격 하한\(LSL\)보다 커야 합니다\./g,'USL ($1) 小于或等于 LSL ($2)。规格上限 (USL) 必须大于规格下限 (LSL)。'],
+ [/UCL\((.+?)\)이 LCL\((.+?)\)보다 작거나 같습니다\. 관리 상한\(UCL\)은 관리 하한\(LCL\)보다 커야 합니다\./g,'UCL ($1) 小于或等于 LCL ($2)。控制上限 (UCL) 必须大于控制下限 (LCL)。'],
+ [/측정값이 (\d+)개로 적습니다\. 지수의 신뢰도를 위해 보통 20~25개 이상을 권장합니다\./g,'测量值仅有 $1 个，偏少。为保证指数的可靠性，通常建议 20~25 个以上。'],
+ [/표본 N은 V1~V3 개별 값 (\d+)개 기준입니다\. 평균·표준편차·공정능력 지수·히스토그램·PPM은 이 (\d+)개로 계산하고, X-bar·I-MR 관리도는 Lot\(행\)별 평균 (\d+)점으로 그립니다\. 군내 표준편차는 부분군\(V1~V3\) 합동 표준편차 ÷ c4입니다\./g,'样本 N 按 V1~V3 的单个值共 $1 个计算。均值、标准差、过程能力指数、直方图和 PPM 都用这 $2 个值计算；X-bar·I-MR 控制图则按每个 Lot(行)的平均值共 $3 个点绘制。组内标准差为子组(V1~V3)合并标准差 ÷ c4。'],
+ [/표에 (.+?) 값이 있어 표의 값을 사용했습니다\. 입력칸의 값은 표의 해당 열이 비어 있을 때만 적용됩니다\./g,'表中已有 $1 的值，使用了表中的值。输入框中的值仅在表中对应列为空时才会生效。'],
+ [/보통 Ppk 1\.33 이상이면 양호하다고 봅니다\./g,'一般认为 Ppk ≥ 1.33 即为良好。'],
+ [/ ?평균은 규격 중앙에서 (상한|하한) 쪽으로 규격 반폭의 (.+?)% 치우쳐 있습니다\./g,function(m,a,b){return '均值相对规格中心向规格'+(a==='상한'?'上限':'下限')+'一侧偏移，偏移量为规格半宽的 '+b+'%。';}],
+ [/ ?관리 한계를 벗어난 Lot이 (\d+)개 있습니다\./g,'有 $1 个 Lot 超出控制限。'],
+ [/ ?모든 Lot이 관리 한계 안에 있습니다\./g,'所有 Lot 均在控制限内。'],
+ [/보기 범위 밖에 있는 한계: (.+?) \(보기 범위를 "규격 전체"로 바꾸면 보입니다\)\./g,' 显示范围之外的限值：$1（将显示范围改为“规格全范围”即可看到）。'],
+ [/위: (부분군 평균|개별값\(X\)) 관리도 \(한계: (.+?)\)\. 가운데: (부분군 평균의 이동범위\(MR\)|이동범위\(MR\)) 관리도 — UCL = 3\.267 × MR평균, LCL = 0\./g,function(m,a,l,c){return '上图：'+(a==='개별값(X)'?'单值(X)':'子组均值')+'控制图（控制限：'+trZ(l)+'）。中图：'+(c==='이동범위(MR)'?'移动极差(MR)':'子组均值的移动极差(MR)')+'控制图 — UCL = 3.267 × MR 均值，LCL = 0。';}],
+ [/ 아래: 부분군 표본 범위\(R\) 관리도 — UCL = D4 × R평균 \(n=(\d+)\), LCL = D3 × R평균\./g,' 下图：子组样本极差(R)控制图 — UCL = D4 × R 均值 (n=$1)，LCL = D3 × R 均值。'],
+ [/ 빨간 ■는 이탈점이며 1 = 한계 밖, 2 = 9점 연속 중심선 한쪽\. 이탈 (\d+)개 부분군\. 점을 클릭하면 해당 Lot이 선택됩니다\./g,' 红色 ■ 为异常点，1 = 超出控制限，2 = 连续9点位于中心线同侧。异常子组 $1 个。点击数据点可选中对应的 Lot。'],
+ [/^(\d+)개 부분군\(최대 n=(\d+)\)으로 3개 패널을 그렸습니다\. 부분군 평균 = 측정값\(V1~V3 평균\), 표본 범위 = V1~V3의 최댓값 − 최솟값입니다\.$/,'已按 $1 个子组（最大 n=$2）绘制 3 个图。子组均值 = 测量值（V1~V3 的平均），样本极差 = V1~V3 的最大值 − 最小值。'],
+ [/^입력칸의 UCL\/CL\/LCL$/,'输入框的 UCL/CL/LCL'],[/^평균 ± 3 × \(MR평균 ÷ 1\.128\)$/,'均值 ± 3 × (MR 均值 ÷ 1.128)']
+];
+var ZP=[
+ ['PPL, PPU 중 작은 값','PPL、PPU 中较小者'],
+ ['공식: ','公式：'],['σ전체','σ整体'],['σ군내','σ组内'],['(평균 − LSL)','(均值 − LSL)'],['(USL − 평균)','(USL − 均值)'],['(평균 − 목표)','(均值 − 目标)'],
+ ['부분군 평균 ','子组均值 '],[' · 한계 밖(테스트 1)',' · 超出控制限 (检验 1)'],[' · 9점 연속 한쪽(테스트 2)',' · 连续9点在中心线同侧 (检验 2)'],[' · MR 상한 초과',' · 超过 MR 上限'],[' · R 한계 밖',' · 超出 R 控制限'],['범위 R ','极差 R ']
+];
+ZP.sort(function(a,b){return b[0].length-a[0].length;});
+function trZ(s){
+  if(LANG!=='zh'||typeof s!=='string') return s;
+  var core=s.trim(); if(!core||!/[가-힣]/.test(core)) return s;
+  var i=s.indexOf(core), lead=s.slice(0,i), trail=s.slice(i+core.length);
+  if(ZE[core]!==undefined) return lead+ZE[core]+trail;
+  var out=core;
+  for(var k=0;k<ZR.length;k++){ var r=ZR[k]; if(r[0].global) r[0].lastIndex=0; out=out.replace(r[0],r[1]); }
+  for(var j=0;j<ZP.length;j++) out=out.split(ZP[j][0]).join(ZP[j][1]);
+  return lead+out+trail;
+}
+function trText(s){ if(LANG!=='zh') return s; return s.split('\n').map(function(l){ return l.split('\t').map(trZ).join('\t'); }).join('\n'); }
+var ZATTR=['title','placeholder','aria-label','alt'];
+function zNode(n){
+  var d=n.data; if(!/[가-힣]/.test(d)) return;
+  if(!ORIG.has(n)) ORIG.set(n,d);
+  var z=trZ(ORIG.get(n)); if(z!==d) n.data=z;
+}
+function zEl(el){
+  for(var i=0;i<ZATTR.length;i++){
+    var a=ZATTR[i], v=el.getAttribute&&el.getAttribute(a);
+    if(v&&/[가-힣]/.test(v)){
+      var o=el.__zo||(el.__zo={}); o[a]=v;
+      var z=trZ(v); if(z!==v) el.setAttribute(a,z);
+    }
+  }
+}
+function zTree(root){
+  if(!root) return;
+  if(root.nodeType===3){ zNode(root); return; }
+  if(root.nodeType!==1) return;
+  zEl(root);
+  var w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,null), n;
+  while((n=w.nextNode())){ if(n.nodeType===3) zNode(n); else zEl(n); }
+}
+function zRestore(){
+  var w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,null), n;
+  while((n=w.nextNode())){
+    if(n.nodeType===3){ if(ORIG.has(n)) n.data=ORIG.get(n); }
+    else if(n.__zo){ for(var a in n.__zo){ n.setAttribute(a,n.__zo[a]); } n.__zo=null; }
+  }
+}
+function setLang(l,save){
+  LANG=(l==='zh')?'zh':'ko';
+  document.documentElement.setAttribute('lang',LANG==='zh'?'zh-CN':'ko');
+  document.title=LANG==='zh'?'过程能力计算器':'공정능력 계산기';
+  document.querySelectorAll('[data-lang-set]').forEach(function(b){ b.setAttribute('aria-pressed',b.getAttribute('data-lang-set')===LANG?'true':'false'); });
+  if(save){ try{ localStorage.setItem('spc-lang',LANG); }catch(e){} }
+  if(LANG==='zh'){
+    zTree(document.body);
+    if(!ZOBS&&typeof MutationObserver!=='undefined'){
+      ZOBS=new MutationObserver(function(ms){
+        if(LANG!=='zh') return;
+        ms.forEach(function(m){
+          if(m.type==='childList') m.addedNodes.forEach(function(nd){ zTree(nd); });
+          else if(m.type==='attributes'){ zEl(m.target); }
+        });
+      });
+      ZOBS.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:ZATTR});
+    }
+  } else zRestore();
+}
+
+(function(){ document.addEventListener('click',function(e){ var b=e.target.closest('[data-lang-set]'); if(b) setLang(b.getAttribute('data-lang-set'),true); }); })();
+var rsT=null;
+function disarm(){ var b=$('reset'); b.classList.remove('armed'); b.textContent='초기화'; clearTimeout(rsT); rsT=null; }
+$('reset').addEventListener('click',function(){
+  var b=this;
+  if(!b.classList.contains('armed')){
+    b.classList.add('armed'); b.textContent='한 번 더 누르면 모두 지웁니다';
+    rsT=setTimeout(disarm,4000); return;
+  }
+  disarm(); clearLimErr();
+  setGrid([blankRow(),blankRow(),blankRow(),blankRow(),blankRow()]);
+  optIds().forEach(function(k){ $(k).value=''; });
+  $('view').selectedIndex=0;
+  $('msg').innerHTML=''; $('tm-all').textContent='';
+  S.res=null; S.hl=[]; renderEmpty();
+  saveState();
+  $('savestat').textContent='초기화했습니다 (빈 상태로 저장됨)';
+  focusCell(0,0);
+});
+var restored=loadState();
+if(restored) renderGrid(); else setGrid(SAMPLE_ROWS);
+var hasData=G.some(function(r){ return r.some(function(v){return String(v).trim()!=='';}); });
+if(hasData) run(false); else { renderEmpty(); }
+if(restored&&hasData) $('savestat').textContent='이전에 입력한 데이터를 불러왔습니다';
+showView(location.hash.slice(1));
+(function(){ var l=null; try{ l=localStorage.getItem('spc-lang'); }catch(e){} if(l==='zh') setLang('zh',false); })();
+})();
+</script>
+</body>
+</html>
